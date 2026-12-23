@@ -277,6 +277,9 @@ the `MenuView` in a plain `View` and measure that instead.
 | `uncheckedColor` | `string` | `'#8E8E93'` | Color of the checkmark for unselected items (Android only) |
 | `color` | `string` | `undefined` | Tint color for the menu button text (if using default button) |
 | `disabled` | `boolean` | `false` | Whether the menu is disabled |
+| `activationMode` | `'press'` \| `'longPress'` | `'press'` | Choose whether a tap or a touch and hold opens the menu |
+| `onMenuOpen` | `() => void` | `undefined` | Called when the native menu opens |
+| `onMenuClose` | `() => void` | `undefined` | Called when the menu closes, including dismissal without selection |
 | `onMenuSelect` | `(event: NativeSyntheticEvent<MenuSelectEvent>) => void` | `undefined` | Callback when a menu item is selected |
 | `accessibilityLabel` | `string` | derived | What a screen reader announces for the trigger — see [Accessibility](#accessibility) |
 | `menuAccessibilityHint` | `string` | `'Opens a menu'` | Announced after the label to explain what activating the trigger does |
@@ -291,11 +294,39 @@ All standard React Native `ViewProps` are supported, including `testID` and `acc
 | `identifier` | `string` | Unique identifier for the item |
 | `title` | `string` | Text to display |
 | `subtitle` | `string` | Subtitle text (optional) |
+| `disabled` | `boolean` | Keep this item visible but prevent selection |
+| `separatorBefore` | `boolean` | Start a new group before this item. Ignored on the first item |
 | `destructive` | `boolean` | Whether the item represents a destructive action (red text) |
 | `iosSymbol` | `string` | SF Symbol name (iOS only) |
 | `accessibilityLabel` | `string` | Replaces the item's announced text (defaults to `title`, then `subtitle`) |
 | `accessibilityHint` | `string` | Extra guidance announced after the label |
 | `testID` | `string` | Test handle for E2E frameworks — defaults to `identifier` |
+
+### Long press and grouped actions
+
+```tsx
+<MenuView
+  activationMode="longPress"
+  menuItems={[
+    { identifier: 'copy', title: 'Copy' },
+    { identifier: 'paste', title: 'Paste', disabled: true },
+    { identifier: 'remove', title: 'Remove', separatorBefore: true, destructive: true },
+  ]}
+  onMenuOpen={() => setMenuVisible(true)}
+  onMenuClose={() => setMenuVisible(false)}
+  onMenuSelect={({ nativeEvent }) => handleAction(nativeEvent.identifier)}
+>
+  <Text>Hold for actions</Text>
+</MenuView>
+```
+
+A short tap in long-press mode does nothing. The ref's `open()` command still
+works on supported platforms. Use `onMenuSelect` to handle actions and
+`onMenuClose` to track dismissal, including taps outside the menu.
+
+iOS renders groups inline. Android dialogs use a heavier divider between groups.
+Android tooltips use native group dividers on Android 9 (API 28) and later.
+Earlier Android versions show the same tooltip items without group dividers.
 
 ## Accessibility
 

@@ -2,6 +2,7 @@
   "expo": {
     "name": "MenuExample",
     "slug": "menu-example",
+    "plugins": ["./plugins/withSceneDelegate"],
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",

@@ -9,17 +9,47 @@
 
 using namespace facebook::react;
 
+// Observe UIKit's presentation lifecycle, including dismissal without a selection.
+@interface RNMenusButton : UIButton
+@property (nonatomic, copy) void (^visibilityChanged)(BOOL);
+@end
+
+@implementation RNMenusButton
+
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
+    willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration
+    animator:(id<UIContextMenuInteractionAnimating>)animator
+{
+    [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
+    self.visibilityChanged(YES);
+}
+
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
+    willEndForConfiguration:(UIContextMenuConfiguration *)configuration
+    animator:(id<UIContextMenuInteractionAnimating>)animator
+{
+    [super contextMenuInteraction:interaction willEndForConfiguration:configuration animator:animator];
+    void (^notify)(BOOL) = self.visibilityChanged;
+    if (animator) {
+        [animator addCompletion:^{ notify(NO); }];
+    } else {
+        notify(NO);
+    }
+}
+
+@end
+
 @interface MenuView () <RCTMenuViewViewProtocol>
 @end
 
 @implementation MenuView {
     UIView *_childView;
-    UIButton *_menuButton;
+    RNMenusButton *_menuButton;
     NSArray<NSDictionary *> *_menuItems;
     UIColor *_textColor;
     UIColor *_checkedColor;
     UIColor *_uncheckedColor;
-    BOOL _isChildViewButton;
+    BOOL _longPress;
     NSHashTable<UIView *> *_disabledViews;
     BOOL _disabled;
     NSString *_accessibilityLabelProp;
@@ -43,7 +73,6 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         static const auto defaultProps = std::make_shared<const MenuViewProps>();
         _props = defaultProps;
         _disabledViews = [NSHashTable weakObjectsHashTable];
-        _isChildViewButton = NO;
         _enforceMinimumTouchTarget = YES;
     }
 
@@ -87,36 +116,32 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 
 - (void)setupChildViewAsMenuTrigger:(UIView *)childView
 {
-    // If the child is a UIButton, attach the menu directly to it
-    if ([childView isKindOfClass:[UIButton class]]) {
-        _menuButton = (UIButton *)childView;
-        _menuButton.showsMenuAsPrimaryAction = YES;
-        _isChildViewButton = YES;
-        [self updateMenuItems:_menuItems selectedIdentifier:_selectedIdentifier];
-        [self updateAccessibility];
+    [self disableUserInteractionRecursively:childView];
+    _menuButton = [RNMenusButton buttonWithType:UIButtonTypeCustom];
+    _menuButton.showsMenuAsPrimaryAction = !_longPress;
+    _menuButton.translatesAutoresizingMaskIntoConstraints = NO;
+    __weak MenuView *weakSelf = self;
+    _menuButton.visibilityChanged = ^(BOOL visible) {
+        [weakSelf menuVisibilityChanged:visible];
+    };
+    [self addSubview:_menuButton];
+    [NSLayoutConstraint activateConstraints:@[
+        [_menuButton.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [_menuButton.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_menuButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [_menuButton.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
+    ]];
+    [self updateDisabledState];
+}
+
+- (void)menuVisibilityChanged:(BOOL)visible
+{
+    if (!_eventEmitter) return;
+    auto emitter = std::static_pointer_cast<const MenuViewEventEmitter>(_eventEmitter);
+    if (visible) {
+        emitter->onMenuOpen({});
     } else {
-        // For non-button children, create an invisible button overlay to show the menu
-        _isChildViewButton = NO;
-        [self disableUserInteractionRecursively:childView];
-
-        // Create an invisible button that covers the entire view
-        _menuButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        _menuButton.backgroundColor = [UIColor clearColor];
-        _menuButton.showsMenuAsPrimaryAction = YES;
-        _menuButton.translatesAutoresizingMaskIntoConstraints = NO;
-
-        [self addSubview:_menuButton];
-
-        // Position the button on top of everything
-        [NSLayoutConstraint activateConstraints:@[
-            [_menuButton.topAnchor constraintEqualToAnchor:self.topAnchor],
-            [_menuButton.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-            [_menuButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-            [_menuButton.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
-        ]];
-
-        [self updateMenuItems:_menuItems selectedIdentifier:_selectedIdentifier];
-        [self updateAccessibility];
+        emitter->onMenuClose({});
     }
 }
 
@@ -151,15 +176,11 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     if (_menuButton) {
         // Dismiss any menu still on screen so it doesn't outlive the view that owns it
         [self close];
-        // If it's not a child view button (i.e., it's our overlay button), remove it
-        if (!_isChildViewButton && _menuButton.superview == self) {
-            [_menuButton removeFromSuperview];
-        }
+        [_menuButton removeFromSuperview];
         // Clear the menu to prevent any lingering references
         _menuButton.menu = nil;
         _menuButton = nil;
     }
-    _isChildViewButton = NO;
 }
 
 - (void)dealloc
@@ -193,6 +214,9 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         NSString *colorString = [[NSString alloc] initWithUTF8String:newViewProps.uncheckedColor.c_str()];
         _uncheckedColor = [self hexStringToColor:colorString];
     }
+
+    _longPress = newViewProps.activationMode == MenuViewActivationMode::LongPress;
+    _menuButton.showsMenuAsPrimaryAction = !_longPress;
 
     // Update disabled state
     if (oldViewProps.disabled != newViewProps.disabled) {
@@ -244,6 +268,8 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
             // Detect new properties
             contentChanged = contentChanged || (newItem.subtitle != oldItem.subtitle);
             contentChanged = contentChanged || (newItem.destructive != oldItem.destructive);
+            contentChanged = contentChanged || (newItem.disabled != oldItem.disabled);
+            contentChanged = contentChanged || (newItem.separatorBefore != oldItem.separatorBefore);
             // Accessibility fields are baked into each UIAction, so the menu has to be
             // rebuilt when they change — otherwise the old label/hint/test id sticks until
             // some other tracked field happens to change.
@@ -286,6 +312,8 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
             #endif
             
             NSMutableDictionary *dict = [@{ @"identifier": identifier, @"title": title } mutableCopy];
+            dict[@"disabled"] = @(item.disabled);
+            dict[@"separatorBefore"] = @(item.separatorBefore);
             if (symbol) {
                 dict[@"iosSymbol"] = symbol;
             }
@@ -309,13 +337,8 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         }
         _menuItems = [items copy];
         [self updateMenuItems:_menuItems selectedIdentifier:currentSelectedIdentifier];
-    } else if (selectedIdentifierChanged) {
-        // Always update the menu when selectedIdentifier changes
+    } else if (selectedIdentifierChanged || newViewProps.title != oldViewProps.title) {
         [self updateMenuItems:_menuItems selectedIdentifier:currentSelectedIdentifier];
-    } else if (_menuButton && _menuButton.menu) {
-        // Even if nothing changed, ensure the menu reflects current selectedIdentifier
-        // This handles cases where the component was remounted after being unmounted
-        [self updateMenuSelection:currentSelectedIdentifier];
     }
 
     [self updateAccessibility];
@@ -330,14 +353,21 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         return;
     }
 
-    if (!menuItems || menuItems.count == 0) {
+    if (_disabled || menuItems.count == 0) {
         _menuButton.menu = nil;
         return;
     }
 
-    NSMutableArray<UIAction *> *actions = [[NSMutableArray alloc] init];
+    NSMutableArray<UIMenuElement *> *groups = [NSMutableArray array];
+    NSMutableArray<UIMenuElement *> *actions = [NSMutableArray array];
+    __weak MenuView *weakSelf = self;
 
     for (NSDictionary *item in menuItems) {
+        if ([item[@"separatorBefore"] boolValue] && actions.count) {
+            [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
+                                            options:UIMenuOptionsDisplayInline children:actions]];
+            actions = [NSMutableArray array];
+        }
         NSString *identifier = item[@"identifier"];
         NSString *title = item[@"title"];
         NSString *symbol = item[@"iosSymbol"];
@@ -353,7 +383,7 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
                                                image:image
                                           identifier:identifier
                                              handler:^(__kindof UIAction * _Nonnull action) {
-            [self selectMenuItem:identifier title:title];
+            [weakSelf selectMenuItem:identifier title:title];
         }];
 
         // Set attributes
@@ -361,6 +391,10 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
             action.attributes = UIMenuElementAttributesDestructive;
         }
         
+        if ([item[@"disabled"] boolValue]) {
+            action.attributes |= UIMenuElementAttributesDisabled;
+        }
+
         // Set subtitle if available (iOS 15+)
         if (subtitle && subtitle.length > 0) {
             if (@available(iOS 15.0, *)) {
@@ -402,37 +436,12 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         [actions addObject:action];
     }
 
-    // Create menu
-    UIMenu *menu;
-    
-    // If title is provided in props, use it (need to store it first or pass it down)
-    // For now, since title was removed from props based on user request, we use empty string
-    // But if we wanted to support title later:
-    NSString *menuTitle = @"";
-    if (_props) {
-        const auto &viewProps = *std::static_pointer_cast<MenuViewProps const>(_props);
-        if (!viewProps.title.empty()) {
-             menuTitle = [[NSString alloc] initWithUTF8String:viewProps.title.c_str()];
-        }
+    if (groups.count) {
+        [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
+                                        options:UIMenuOptionsDisplayInline children:actions]];
     }
-    
-    menu = [UIMenu menuWithTitle:menuTitle children:actions];
-    _menuButton.menu = menu;
+    _menuButton.menu = [UIMenu menuWithTitle:_menuTitle ?: @"" children:groups.count ? groups : actions];
 }
-
-- (void)updateMenuSelection:(NSString *)selectedIdentifier
-{
-    if (!_menuButton || !_menuButton.menu) {
-        return;
-    }
-
-    // Rebuild from `_menuItems` rather than from the live menu's children. Reconstructing
-    // UIActions from the existing menu only carried across title/image/attributes, so a
-    // selection-only update silently dropped each item's subtitle and accessibility label.
-    [self updateMenuItems:_menuItems selectedIdentifier:selectedIdentifier];
-}
-
-#pragma mark - Accessibility
 
 /**
  * The trigger is exposed to VoiceOver as a SINGLE button element. Without this the menu
@@ -458,7 +467,7 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     // Child content is decorative — this view announces the same text. Hiding it from the
     // tree does not stop the label fallback reading it: RCTRecursiveAccessibilityLabel
     // walks the view hierarchy directly, not the accessibility tree.
-    if (_childView && !_isChildViewButton) {
+    if (_childView) {
         _childView.accessibilityElementsHidden = YES;
     }
 }
@@ -667,7 +676,10 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     }
 
     if (@available(iOS 17.4, *)) {
+        // Programmatic activation must work even when a short tap is ignored.
+        _menuButton.showsMenuAsPrimaryAction = YES;
         [_menuButton performPrimaryAction];
+        _menuButton.showsMenuAsPrimaryAction = !_longPress;
     } else {
         RCTLogWarn(@"[MenuView] open() requires iOS 17.4 or newer. On older versions the "
                    @"menu can only be opened by tapping it.");
