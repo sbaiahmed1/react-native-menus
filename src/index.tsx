@@ -120,9 +120,9 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
     return (
       <View style={styles.relative} collapsable={false}>
         <NativeMenuView
-          style={[StyleSheet.absoluteFill, styles.overlay]}
           ref={nativeRef}
           {...nativeProps}
+          style={[StyleSheet.absoluteFill, styles.overlay, nativeProps.style]}
         />
         {/*
           The overlay above announces this content's text, so hide the content itself or a
