@@ -31,6 +31,12 @@ export interface NativeMenuItem {
   separatorBefore?: boolean;
   // iOS-only: SF Symbol name to show beside the title
   iosSymbol?: string;
+  /** Name in the iOS app asset catalog. Falls back to iosSymbol. */
+  iosImage?: string;
+  /** Drawable in the app, or a public android: drawable. */
+  androidIcon?: string;
+  /** Requested icon size in points or dp, bounded to 12–48. */
+  iconSize?: Int32;
   /**
    * What a screen reader announces for this item, replacing the visible text.
    * Defaults to `title`, followed by `subtitle` when present.
