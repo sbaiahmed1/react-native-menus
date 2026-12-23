@@ -83,6 +83,12 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.menuAlignment = alignment ?: "auto"
     }
 
+    @ReactProp(name = "hapticFeedback")
+    fun setHapticFeedback(view: MenuView, value: String?) { view.selectionHaptic = value == "selection" }
+
+    @ReactProp(name = "hapticOnOpen")
+    fun setHapticOnOpen(view: MenuView, value: Boolean) { view.openHaptic = value }
+
     @ReactProp(name = "activationMode")
     fun setActivationMode(view: MenuView, mode: String?) {
         view.setActivationMode(mode)

@@ -140,6 +140,15 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 
 `start` and `end` follow the layout direction. iOS and Android can shift anchored menus to fit the screen. Android bottom dialogs ignore `menuAlignment`. UIKit controls title colors on iOS, so use `iosSymbol` with `tintColor` to distinguish actions.
 
+## Platform capabilities
+
+Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
+
+```tsx
+const { supportsProgrammaticOpen } = getMenuCapabilities();
+if (supportsProgrammaticOpen) menu.current?.open();
+```
+
 ## API reference
 
 ### MenuView
@@ -151,6 +160,8 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 | `selectedIdentifier` | String ID of the checked item. |
 | `selectedIdentifiers` | Readonly array of checked IDs. Takes precedence over `selectedIdentifier`, even when empty. |
 | `keepOpenOnSelect` | Keep the menu open after a selection. Defaults to `false`. |
+| `hapticFeedback` | `none` (default) or `selection` for extra feedback on leaf actions. |
+| `hapticOnOpen` | Add feedback once on presentation, independent of selection. Defaults to `false`. Platform gestures may already provide their own feedback. |
 | `activationMode` | `press` (default) or `longPress`. |
 | `disabled` | Block touch and programmatic opening. Defaults to `false`. |
 | `title` | Optional menu heading. |

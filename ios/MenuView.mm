@@ -166,6 +166,10 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 
 - (void)menuVisibilityChanged:(BOOL)visible
 {
+    const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    if (visible && !_menuVisible && props.hapticOnOpen) {
+        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    }
     _menuVisible = visible;
     if (!visible && _pendingMenu) {
         _menuButton.menu = _pendingMenu;
@@ -587,6 +591,10 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 - (void)selectMenuItem:(NSString *)identifier title:(NSString *)title
 {
     if (!_disabled) {
+        const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+        if (props.hapticFeedback == MenuViewHapticFeedback::Selection) {
+            [[[UISelectionFeedbackGenerator alloc] init] selectionChanged];
+        }
         [self sendMenuSelection:identifier title:title];
     }
 }

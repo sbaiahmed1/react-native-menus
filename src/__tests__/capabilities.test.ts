@@ -1,0 +1,32 @@
+import { capabilitiesFor } from '../capabilities';
+
+describe('menu capabilities', () => {
+  it.each([
+    ['15.7', false, false],
+    ['16.0', true, false],
+    ['17.3.1', true, false],
+    ['17.4', true, true],
+    ['17.10', true, true],
+    ['27.0', true, true],
+  ] as const)('checks the iOS %s API boundaries', (version, keep, open) => {
+    expect(capabilitiesFor('ios', version)).toMatchObject({
+      supportsProgrammaticOpen: open,
+      supportsKeepOpenOnSelect: keep,
+      supportsElementSize: keep,
+      supportsInlineSections: true,
+    });
+  });
+  it('distinguishes Android and unsupported platforms', () => {
+    expect(capabilitiesFor('android', 24)).toMatchObject({
+      supportsProgrammaticOpen: true,
+      supportsKeepOpenOnSelect: true,
+      supportsMixedState: true,
+      supportsCustomIcons: true,
+      supportsInlineSections: false,
+      supportsElementSize: false,
+    });
+    expect(
+      Object.values(capabilitiesFor('web', 0)).every((value) => !value)
+    ).toBe(true);
+  });
+});

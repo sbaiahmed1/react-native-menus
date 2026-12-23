@@ -21,6 +21,7 @@ const MenuCommands = Commands as unknown as {
 };
 
 export type { MenuItem, MenuSelectEvent };
+export { getMenuCapabilities, type MenuCapabilities } from './capabilities';
 
 // Re-export SF Symbols helpers for consumers
 export type { SFSymbol } from './sf-symbols';

@@ -89,6 +89,9 @@ export interface NativeProps extends ViewProps {
   selectedIdentifier?: string;
   disabled?: boolean;
   androidDisplayMode?: WithDefault<'dialog' | 'tooltip', 'dialog'>;
+  /** Additional selection feedback. Device settings still apply. */
+  hapticFeedback?: WithDefault<'none' | 'selection', 'none'>;
+  hapticOnOpen?: boolean;
   activationMode?: WithDefault<'press' | 'longPress', 'press'>;
   onMenuOpen?: DirectEventHandler<null>;
   onMenuClose?: DirectEventHandler<null>;

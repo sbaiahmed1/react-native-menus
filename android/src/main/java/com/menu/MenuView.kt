@@ -42,6 +42,8 @@ class MenuView(context: Context) : FrameLayout(context) {
     var menuOffsetY = 0
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
+    var selectionHaptic = false
+    var openHaptic = false
     var menuAlignment = "auto"
     private val path = mutableListOf<MenuEntry>()
     private val indicators = mutableMapOf<String, CompoundButton>()
@@ -543,7 +545,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             else -> if (rtl) width - popupWidth else 0
         }
         popup.showAsDropDown(this, offset + dp(menuOffsetX), dp(menuOffsetY), Gravity.LEFT)
-        sendMenuEvent("onMenuOpen")
+        menuOpened()
     }
 
     private fun showTooltipMenu() {
@@ -620,7 +622,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
         
         popup.show()
-        sendMenuEvent("onMenuOpen")
+        menuOpened()
     }
 
     private fun showDialogMenu(dialogView: View) {
@@ -681,7 +683,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
 
         currentDialog?.show()
-        sendMenuEvent("onMenuOpen")
+        menuOpened()
 
         // Move screen-reader focus into the menu once it is on screen.
         dialogView.post {
@@ -1027,8 +1029,13 @@ class MenuView(context: Context) : FrameLayout(context) {
         return container
     }
 
+    private fun menuOpened() {
+        if (openHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        sendMenuEvent("onMenuOpen")
+    }
+
     private fun selectMenuItem(identifier: String, title: String) {
-        // No longer store selectedIdentifier internally - it's controlled by props
+        if (selectionHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         sendMenuSelection(identifier, title)
     }
 
