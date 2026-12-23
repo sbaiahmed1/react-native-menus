@@ -348,7 +348,15 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         [[self activeMenuInteraction] updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
             // UIKit requests an update for each visible level, including the root.
             UIMenu *updated = submenus[visible.identifier] ?: menu;
-            UIMenu *replacement = [visible menuByReplacingChildren:updated.children];
+            UIMenu *replacement = [UIMenu menuWithTitle:updated.title
+                                                   image:updated.image
+                                              identifier:visible.identifier
+                                                 options:updated.options
+                                                children:updated.children];
+            if (@available(iOS 15.0, *)) replacement.subtitle = updated.subtitle;
+            replacement.accessibilityIdentifier = updated.accessibilityIdentifier;
+            replacement.accessibilityLabel = updated.accessibilityLabel;
+            replacement.accessibilityHint = updated.accessibilityHint;
             if (@available(iOS 16.0, *)) {
                 replacement.preferredElementSize = updated.preferredElementSize;
             }

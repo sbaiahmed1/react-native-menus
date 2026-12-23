@@ -60,6 +60,11 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.setMultiple(multiple)
     }
 
+    override fun onAfterUpdateTransaction(view: MenuView) {
+        super.onAfterUpdateTransaction(view)
+        view.applyPresentationChanges()
+    }
+
     @ReactProp(name = "androidMenuWidth")
     fun setAndroidMenuWidth(view: MenuView, value: Int) { view.androidMenuWidth = value }
 

@@ -34,15 +34,20 @@ class MenuView(context: Context) : FrameLayout(context) {
     private var flatItems: List<MenuEntry> = emptyList()
     private var checkedItems = emptySet<String>()
     private var multiple = false
-    var androidMenuWidth = 0
-    var androidMenuMaxHeight = 0
-    var androidMenuCornerRadius = -1
-    var androidMenuElevation = -1
-    var menuOffsetX = 0
-    var menuOffsetY = 0
+    private var presentationDirty = false
+    private fun <T> presentationProp(initial: T) = kotlin.properties.Delegates.observable(initial) { _, old, new ->
+        if (old != new) presentationDirty = true
+    }
+
+    var androidMenuWidth by presentationProp(0)
+    var androidMenuMaxHeight by presentationProp(0)
+    var androidMenuCornerRadius by presentationProp(-1)
+    var androidMenuElevation by presentationProp(-1)
+    var menuOffsetX by presentationProp(0)
+    var menuOffsetY by presentationProp(0)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
-    var menuAlignment = "auto"
+    var menuAlignment by presentationProp("auto")
     private val path = mutableListOf<MenuEntry>()
     private val indicators = mutableMapOf<String, CompoundButton>()
     private var content: FrameLayout? = null
@@ -456,7 +461,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         indicators.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
-        anchoredMenu?.update()
+        anchoredMenu?.let { positionPopup(it, host) }
     }
 
     private fun menuDismissed() {
@@ -507,6 +512,11 @@ class MenuView(context: Context) : FrameLayout(context) {
             return
         }
 
+        showCustomMenu(tooltip)
+        sendMenuEvent("onMenuOpen")
+    }
+
+    private fun showCustomMenu(tooltip: Boolean) {
         val host = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val cap = if (androidMenuMaxHeight > 0) dp(androidMenuMaxHeight.coerceAtLeast(96)) else Int.MAX_VALUE
@@ -522,28 +532,75 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private fun showAnchoredMenu(host: FrameLayout) {
-        val metrics = resources.displayMetrics
-        val popupWidth = minOf(dp(if (androidMenuWidth > 0) androidMenuWidth.coerceAtLeast(160) else 280), metrics.widthPixels)
-        val popup = PopupWindow(host, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        val popup = PopupWindow(host, 0, ViewGroup.LayoutParams.WRAP_CONTENT, true)
         anchoredMenu = popup
         popup.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
             setColor(getBackgroundColor())
             cornerRadius = this@MenuView.radius
         })
-        popup.elevation = if (androidMenuElevation < 0) 8 * metrics.density else dp(androidMenuElevation).toFloat()
         popup.isOutsideTouchable = true
         popup.setOnDismissListener {
             anchoredMenu = null
             menuDismissed()
         }
+        positionPopup(popup, host)
+    }
+
+    private fun positionPopup(popup: PopupWindow, host: FrameLayout) {
+        val popupWidth = minOf(dp(if (androidMenuWidth > 0) androidMenuWidth.coerceAtLeast(160) else 280),
+            resources.displayMetrics.widthPixels)
+        val popupElevation = dp(if (androidMenuElevation < 0) 8 else androidMenuElevation).toFloat()
+        popup.elevation = popupElevation
+        (popup.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = radius
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
         val offset = when (menuAlignment) {
             "center" -> (width - popupWidth) / 2
             "end" -> if (rtl) 0 else width - popupWidth
             else -> if (rtl) width - popupWidth else 0
         }
-        popup.showAsDropDown(this, offset + dp(menuOffsetX), dp(menuOffsetY), Gravity.LEFT)
-        sendMenuEvent("onMenuOpen")
+        val x = offset + dp(menuOffsetX)
+        val y = dp(menuOffsetY)
+        val available = popup.getMaxAvailableHeight(this, y).coerceAtLeast(1)
+        host.measure(
+            MeasureSpec.makeMeasureSpec(popupWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST)
+        )
+        if (popup.isShowing) {
+            (host.parent as? View)?.elevation = popupElevation
+            popup.update(this, x, y, popupWidth, host.measuredHeight)
+        } else {
+            popup.width = popupWidth
+            popup.height = host.measuredHeight
+            popup.showAsDropDown(this, x, y, Gravity.LEFT)
+        }
+    }
+
+    private var defaultDialogElevation = 0f
+
+    private fun sizeDialog(window: android.view.Window) {
+        val available = (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(1)
+        val width = if (androidMenuWidth > 0) minOf(available, dp(androidMenuWidth.coerceAtLeast(160))) else available
+        window.setElevation(if (androidMenuElevation < 0) defaultDialogElevation else dp(androidMenuElevation).toFloat())
+        window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
+    // Apply the whole React prop transaction once without rebuilding the current level.
+    fun applyPresentationChanges() {
+        if (!presentationDirty) return
+        presentationDirty = false
+        currentPopup?.let { systemPopup ->
+            // PopupMenu has no positioning API. Switch surfaces without firing a close/open pair.
+            systemPopup.setOnDismissListener(null)
+            currentPopup = null
+            systemPopup.dismiss()
+            showCustomMenu(tooltip = true)
+            return
+        }
+        val host = content ?: return
+        (host.getChildAt(0)?.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = radius
+        host.requestLayout()
+        anchoredMenu?.let { positionPopup(it, host) }
+        currentDialog?.window?.let { sizeDialog(it) }
     }
 
     private fun showTooltipMenu() {
@@ -641,25 +698,9 @@ class MenuView(context: Context) : FrameLayout(context) {
                 window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 window.setGravity(Gravity.BOTTOM)
                 
-                // Add horizontal margins using layout params
-                val displayMetrics = context.resources.displayMetrics
-                val screenWidth = displayMetrics.widthPixels
-                val marginPixels = (12 * displayMetrics.density).toInt()
-                val available = screenWidth - (marginPixels * 2)
-                val dialogWidth = if (androidMenuWidth > 0) minOf(available, dp(androidMenuWidth.coerceAtLeast(160))) else available
-                if (androidMenuElevation >= 0) window.setElevation(dp(androidMenuElevation).toFloat())
-                
-                window.setLayout(
-                    dialogWidth,
-                    WindowManager.LayoutParams.WRAP_CONTENT
-                )
-                
-                // Set maximum height constraint
-                window.attributes = window.attributes.apply {
-                    height = WindowManager.LayoutParams.WRAP_CONTENT
-                    // This will be handled by the ScrollView's maxHeight
-                }
-                
+                defaultDialogElevation = window.decorView.elevation
+                sizeDialog(window)
+
                 // Add slide up animation, unless the user asked for reduced motion
                 if (!isReduceMotionEnabled()) {
                     window.attributes?.windowAnimations = android.R.style.Animation_Dialog
@@ -681,7 +722,6 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
 
         currentDialog?.show()
-        sendMenuEvent("onMenuOpen")
 
         // Move screen-reader focus into the menu once it is on screen.
         dialogView.post {
@@ -1012,8 +1052,8 @@ class MenuView(context: Context) : FrameLayout(context) {
             }
         }
         
-        scrollView.addView(radioGroup)
-        container.addView(scrollView)
+        // Scroll the heading with the actions so a tall title cannot consume the viewport.
+        container.addView(radioGroup)
         
         // Add some bottom padding for better visual spacing
         val bottomSpacer = View(context).apply {
@@ -1024,7 +1064,10 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
         container.addView(bottomSpacer)
         
-        return container
+        scrollView.background = container.background
+        container.background = null
+        scrollView.addView(container)
+        return scrollView
     }
 
     private fun selectMenuItem(identifier: String, title: String) {
