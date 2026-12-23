@@ -199,7 +199,7 @@ Pass a `useRef<NativeRef>(null)` to `MenuView`. Call `ref.current?.open()` to pr
 
 ## Accessibility and testing
 
-The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLabel` explicitly when the trigger combines several pieces of information. Otherwise the fallback order is the selected item's label or title, the menu title, then the trigger's text.
+The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLabel` explicitly when the trigger combines several pieces of information. Otherwise the trigger uses the label or title of the sole checked leaf, including one set with `state="on"`. With zero or multiple checked items, it falls back to the menu title and then the trigger’s text.
 
 The default minimum hit area is 44 pt on iOS and 48 dp on Android. Android dialogs move accessibility focus into the menu and return it to the trigger on dismissal. Keep item titles meaningful even when you supply a custom label because UIKit's handling of item labels can vary.
 

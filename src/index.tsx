@@ -72,11 +72,12 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
         ),
       [menuItems, selectedIdentifiers, keepOpenOnSelect, selectedIdentifier]
     );
-    const nativeProps = {
-      ...rest,
-      menuItems: items,
-      ...selectionProps(selectedIdentifier, selectedIdentifiers),
-    };
+    const multiple = selectedIdentifiers !== undefined;
+    const selection = React.useMemo(
+      () => selectionProps(items, multiple),
+      [items, multiple]
+    );
+    const nativeProps = { ...rest, menuItems: items, ...selection };
     const nativeRef = useRef<MenuViewRef>(null);
 
     useImperativeHandle(

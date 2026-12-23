@@ -422,8 +422,14 @@ class MenuView(context: Context) : FrameLayout(context) {
             flat.add(entry)
         }
 
+        val itemsChanged = menuItems != roots
+        if (currentPopup != null && roots.isNotEmpty() && (itemsChanged || checkedItems != checked)) {
+            // The system popup snapshots rows on open and cannot display a mixed indicator.
+            // Hand it off once at the end of this prop transaction.
+            presentationDirty = true
+        }
         checkedItems = checked
-        if (menuItems != roots) {
+        if (itemsChanged) {
             menuItems = roots
             flatItems = flat
             // Preserve a valid submenu path when the app replaces its items.
@@ -433,7 +439,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 val next = currentItems().find { it.identifier == id && !it.disabled && it.children.isNotEmpty() } ?: break
                 path.add(next)
             }
-            if (roots.isEmpty()) close() else refreshLevel()
+            if (roots.isEmpty()) close() else refreshLevel(preserveScroll = path.size == previous.size)
         } else {
             // Updating checkmarks in place keeps scroll position and accessibility focus.
             updateChecks()
@@ -456,11 +462,12 @@ class MenuView(context: Context) : FrameLayout(context) {
         return true
     }
 
-    private fun refreshLevel() {
+    private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
+        val scrollY = if (preserveScroll) host.getChildAt(0)?.scrollY ?: 0 else 0
         indicators.clear()
         host.removeAllViews()
-        host.addView(createModalMenuView())
+        host.addView(createModalMenuView(scrollY))
         anchoredMenu?.let { positionPopup(it, host) }
     }
 
@@ -755,7 +762,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
     }
     
-    private fun createModalMenuView(): View {
+    private fun createModalMenuView(initialScrollY: Int): View {
         val menuItems = currentItems()
         val title = path.lastOrNull()?.title ?: this.title
         val container = LinearLayout(context).apply {
@@ -815,6 +822,16 @@ class MenuView(context: Context) : FrameLayout(context) {
         val maxScrollHeight = (displayMetrics.heightPixels * 0.9).toInt()
         
         val scrollView = object : ScrollView(context) {
+            private var restoreScroll = initialScrollY > 0
+
+            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                super.onLayout(changed, left, top, right, bottom)
+                if (restoreScroll) {
+                    restoreScroll = false
+                    scrollTo(0, initialScrollY)
+                }
+            }
+
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
                     maxScrollHeight else minOf(maxScrollHeight, MeasureSpec.getSize(heightMeasureSpec))
