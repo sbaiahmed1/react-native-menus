@@ -13,7 +13,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.CompoundButton
 import android.widget.PopupWindow
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -49,7 +48,8 @@ class MenuView(context: Context) : FrameLayout(context) {
     private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
     var menuAlignment by presentationProp("auto")
     private val path = mutableListOf<MenuEntry>()
-    private val indicators = mutableMapOf<String, CompoundButton>()
+    private var mixedItems = emptySet<String>()
+    private val rowUpdates = mutableListOf<() -> Unit>()
     private var content: FrameLayout? = null
     private var anchoredMenu: PopupWindow? = null
     private var selectedItemIdentifier: String? = null
@@ -131,7 +131,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         accessibilityLabelProp?.takeIf { it.isNotEmpty() }?.let { return it }
 
         selectedItemIdentifier?.let { selected ->
-            flatItems.firstOrNull { it.identifier == selected }?.let { item ->
+            flatItems.firstOrNull { it.identifier == selected && isSelected(selected) }?.let { item ->
                 // Fall through rather than return an empty name: setMenuItems stores an
                 // absent title as "", so a selected item with neither a label nor a title
                 // would otherwise leave the trigger announced with no name at all.
@@ -413,17 +413,26 @@ class MenuView(context: Context) : FrameLayout(context) {
         val flat = mutableListOf<MenuEntry>()
         val roots = mutableListOf<MenuEntry>()
         val checked = mutableSetOf<String>()
+        val mixed = mutableSetOf<String>()
         for (i in 0 until (items?.size() ?: 0)) {
             val raw = items?.getMap(i) ?: continue
             val entry = MenuEntry(raw)
             val parent = if (raw.hasKey("parent")) raw.getInt("parent") else 0
             (flat.getOrNull(parent - 1)?.children ?: roots).add(entry)
-            if (raw.flag("checked")) checked.add(entry.identifier)
+            if (raw.flag("mixed")) mixed.add(entry.identifier)
+            else if (raw.flag("checked")) checked.add(entry.identifier)
             flat.add(entry)
         }
 
+        val itemsChanged = menuItems != roots
+        if (currentPopup != null && roots.isNotEmpty() && (itemsChanged || checkedItems != checked || mixedItems != mixed)) {
+            // The system popup snapshots rows on open and cannot display a mixed indicator.
+            // Hand it off once at the end of this prop transaction.
+            presentationDirty = true
+        }
+        mixedItems = mixed
         checkedItems = checked
-        if (menuItems != roots) {
+        if (itemsChanged) {
             menuItems = roots
             flatItems = flat
             // Preserve a valid submenu path when the app replaces its items.
@@ -433,7 +442,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 val next = currentItems().find { it.identifier == id && !it.disabled && it.children.isNotEmpty() } ?: break
                 path.add(next)
             }
-            if (roots.isEmpty()) close() else refreshLevel()
+            if (roots.isEmpty()) close() else refreshLevel(preserveScroll = path.size == previous.size)
         } else {
             // Updating checkmarks in place keeps scroll position and accessibility focus.
             updateChecks()
@@ -443,10 +452,10 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun currentItems() = path.lastOrNull()?.children ?: menuItems
 
-    private fun isSelected(id: String) = if (multiple) id in checkedItems else id == selectedItemIdentifier
+    private fun isSelected(id: String) = id in checkedItems
 
     private fun updateChecks() {
-        indicators.forEach { (id, button) -> button.isChecked = isSelected(id) }
+        rowUpdates.forEach { it() }
     }
 
     private fun navigateBack(): Boolean {
@@ -456,17 +465,22 @@ class MenuView(context: Context) : FrameLayout(context) {
         return true
     }
 
-    private fun refreshLevel() {
+    private var pendingScrollY = 0
+
+    private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
-        indicators.clear()
+        // A second prop transaction can replace a new scroll view before its first layout.
+        pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0
+        rowUpdates.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
         anchoredMenu?.let { positionPopup(it, host) }
     }
 
     private fun menuDismissed() {
+        pendingScrollY = 0
         path.clear()
-        indicators.clear()
+        rowUpdates.clear()
         content = null
         sendMenuEvent("onMenuClose")
         returnAccessibilityFocusToTrigger()
@@ -507,7 +521,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         if (tooltip && !multiple && menuAlignment == "auto" &&
             androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
             androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
-            menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
+            mixedItems.isEmpty() && menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
             showTooltipMenu()
             return
         }
@@ -641,7 +655,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             }
             
             // Handle selection state
-            if (identifier == selectedItemIdentifier) {
+            if (isSelected(identifier)) {
                 menuItem.isCheckable = true
                 menuItem.isChecked = true
             }
@@ -815,6 +829,14 @@ class MenuView(context: Context) : FrameLayout(context) {
         val maxScrollHeight = (displayMetrics.heightPixels * 0.9).toInt()
         
         val scrollView = object : ScrollView(context) {
+            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                super.onLayout(changed, left, top, right, bottom)
+                if (pendingScrollY > 0 && this@MenuView.content?.getChildAt(0) === this) {
+                    scrollTo(0, pendingScrollY)
+                    pendingScrollY = 0
+                }
+            }
+
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
                     maxScrollHeight else minOf(maxScrollHeight, MeasureSpec.getSize(heightMeasureSpec))
@@ -919,10 +941,16 @@ class MenuView(context: Context) : FrameLayout(context) {
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                         super.onInitializeAccessibilityNodeInfo(host, info)
-                        info.className = if (submenu) Button::class.java.name else indicator.javaClass.name
-                        info.isCheckable = !submenu
-                        info.isChecked = !submenu && indicator.isChecked
-                        info.isSelected = !submenu && indicator.isChecked
+                        val mixed = item.identifier in mixedItems
+                        val legacyMixed = mixed && android.os.Build.VERSION.SDK_INT < 30
+                        info.className = when {
+                            submenu || legacyMixed -> Button::class.java.name
+                            mixed -> CheckBox::class.java.name
+                            else -> indicator.javaClass.name
+                        }
+                        info.isCheckable = !submenu && !legacyMixed
+                        info.isChecked = !submenu && !mixed && indicator.isChecked
+                        info.isSelected = info.isChecked
                         // Surface the test id the way React Native does for `testID`
                         // (ReactAccessibilityDelegate sets viewIdResourceName), so black-box
                         // E2E tools see it as resource-id instead of it polluting
@@ -1010,8 +1038,36 @@ class MenuView(context: Context) : FrameLayout(context) {
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
             } else {
-                indicators[item.identifier] = indicator
                 itemContainer.addView(indicator)
+                val standardMark = indicator.buttonDrawable
+                val standardTint = indicator.buttonTintList
+                val label = itemContainer.contentDescription
+                var showingMixed = false
+                // Keep the focusable row attached when a controlled selection changes.
+                val update: () -> Unit = {
+                    indicator.isChecked = isSelected(item.identifier)
+                    val mixed = item.identifier in mixedItems
+                    if (mixed != showingMixed) {
+                        showingMixed = mixed
+                        val partial = context.getString(R.string.react_native_menus_mixed)
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            itemContainer.stateDescription = if (mixed) partial else null
+                        } else {
+                            itemContainer.contentDescription = if (mixed) "$label, $partial" else label
+                        }
+                        if (mixed) {
+                            indicator.setButtonDrawable(R.drawable.react_native_menus_mixed)
+                            indicator.buttonTintList = android.content.res.ColorStateList.valueOf(
+                                item.tintColor ?: Color.parseColor(checkedColor)
+                            )
+                        } else {
+                            indicator.buttonDrawable = standardMark
+                            indicator.buttonTintList = standardTint
+                        }
+                    }
+                }
+                rowUpdates.add(update)
+                update()
             }
 
             radioGroup.addView(itemContainer)

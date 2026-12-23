@@ -1,18 +1,25 @@
 import type { NativeMenuItem } from './MenuViewNativeComponent';
 
-export interface MenuItem extends Omit<NativeMenuItem, 'parent' | 'checked'> {
+export interface MenuItem
+  extends Omit<NativeMenuItem, 'parent' | 'checked' | 'mixed'> {
+  /** Override the menu selection for this leaf. */
+  state?: 'on' | 'off' | 'mixed';
   /** Non-empty children turn this item into a submenu rather than an action. */
   children?: readonly MenuItem[];
 }
 
+// The native trigger label follows the effective selection, including item overrides.
 export function selectionProps(
-  selectedIdentifier?: string,
-  selectedIdentifiers?: readonly string[]
+  items: readonly NativeMenuItem[],
+  multiple: boolean
 ) {
-  const multiple = selectedIdentifiers !== undefined;
+  const checked = items.filter((item) => item.checked);
+  const selectedIdentifier =
+    checked.length === 1 ? checked[0]?.identifier : undefined;
   return {
     multiple,
-    selectedIdentifier: multiple ? undefined : selectedIdentifier,
+    hasSelectedIdentifier: selectedIdentifier !== undefined,
+    selectedIdentifier,
   };
 }
 
@@ -21,18 +28,24 @@ export function selectionProps(
 export function flattenMenuItems(
   items: readonly MenuItem[] = [],
   selectedIdentifiers?: readonly string[],
-  keepOpenOnSelect = false
+  keepOpenOnSelect = false,
+  selectedIdentifier?: string
 ): NativeMenuItem[] {
-  const selected = new Set(selectedIdentifiers);
+  const selected = new Set(
+    selectedIdentifiers ??
+      (selectedIdentifier !== undefined ? [selectedIdentifier] : [])
+  );
   const result: NativeMenuItem[] = [];
 
   function append(level: readonly MenuItem[], parent: number) {
-    for (const { children, ...item } of level) {
+    for (const { children, state, ...item } of level) {
       const submenu = !!children?.length;
       const index = result.push({
         ...item,
         parent,
-        checked: !submenu && selected.has(item.identifier),
+        checked:
+          !submenu && (state ? state === 'on' : selected.has(item.identifier)),
+        mixed: !submenu && state === 'mixed',
         keepOpenOnSelect:
           !submenu && (item.keepOpenOnSelect ?? keepOpenOnSelect),
       });

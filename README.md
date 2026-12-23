@@ -140,6 +140,8 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 
 `start` and `end` follow the layout direction. iOS and Android can shift anchored menus to fit the screen. Android bottom dialogs ignore `menuAlignment`. UIKit controls title colors on iOS, so use `iosSymbol` with `tintColor` to distinguish actions.
 
+If an open Android system tooltip receives updated items or selection, it switches to custom rows and starts at the top. Android’s system popup does not expose its scroll position. For live updates, set an explicit alignment such as `menuAlignment="start"` to use custom rows from the beginning. Mixed and checked state changes then keep the focused row and scroll position.
+
 ## API reference
 
 ### MenuView
@@ -180,6 +182,7 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 | `disabled` | Show the item but prevent selection. |
 | `destructive` | Mark an action such as Delete as destructive. |
 | `separatorBefore` | Start a new group. Ignored on the first item. |
+| `state` | Set a leaf to `on`, `off` or `mixed`. Explicit state overrides both selection props. Omit it to follow the menu again. A tap emits the usual selection event so your app can update the state. |
 | `iosDisplayInline` | Display a submenu’s children under its title on iOS. Android retains the submenu. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
@@ -198,7 +201,7 @@ Pass a `useRef<NativeRef>(null)` to `MenuView`. Call `ref.current?.open()` to pr
 
 ## Accessibility and testing
 
-The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLabel` explicitly when the trigger combines several pieces of information. Otherwise the fallback order is the selected item's label or title, the menu title, then the trigger's text.
+The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLabel` explicitly when the trigger combines several pieces of information. Otherwise the trigger uses the label or title of the sole checked leaf, including one set with `state="on"`. With zero or multiple checked items, it falls back to the menu title and then the trigger’s text.
 
 The default minimum hit area is 44 pt on iOS and 48 dp on Android. Android dialogs move accessibility focus into the menu and return it to the trigger on dismissal. Keep item titles meaningful even when you supply a custom label because UIKit's handling of item labels can vary.
 
@@ -218,7 +221,7 @@ await element(by.id('sort-menu')).tap();
 await element(by.id('date')).tap();
 ```
 
-Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, Android icons, item tints, explicit alignment, sizing, offsets, corner radius, elevation, multiple selection, keep-open actions or submenus use an anchored window with custom native rows.
+Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, Android icons, item tints, explicit alignment, sizing, offsets, corner radius, elevation, multiple selection, mixed states, keep-open actions or submenus use an anchored window with custom native rows.
 
 ## Example app
 

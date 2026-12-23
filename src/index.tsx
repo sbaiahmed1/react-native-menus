@@ -27,7 +27,10 @@ export type { SFSymbol } from './sf-symbols';
 export { asSFSymbol, isLikelySFSymbol, CommonSFSymbols } from './sf-symbols';
 
 export interface MenuViewProps
-  extends Omit<NativeMenuViewProps, 'children' | 'menuItems' | 'multiple'> {
+  extends Omit<
+    NativeMenuViewProps,
+    'children' | 'menuItems' | 'multiple' | 'hasSelectedIdentifier'
+  > {
   menuItems?: readonly MenuItem[];
   /** Controlled multi-selection. Takes precedence over selectedIdentifier. */
   selectedIdentifiers?: readonly string[];
@@ -60,14 +63,21 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
       ...rest
     } = props;
     const items = React.useMemo(
-      () => flattenMenuItems(menuItems, selectedIdentifiers, keepOpenOnSelect),
-      [menuItems, selectedIdentifiers, keepOpenOnSelect]
+      () =>
+        flattenMenuItems(
+          menuItems,
+          selectedIdentifiers,
+          keepOpenOnSelect,
+          selectedIdentifier
+        ),
+      [menuItems, selectedIdentifiers, keepOpenOnSelect, selectedIdentifier]
     );
-    const nativeProps = {
-      ...rest,
-      menuItems: items,
-      ...selectionProps(selectedIdentifier, selectedIdentifiers),
-    };
+    const multiple = selectedIdentifiers !== undefined;
+    const selection = React.useMemo(
+      () => selectionProps(items, multiple),
+      [items, multiple]
+    );
+    const nativeProps = { ...rest, menuItems: items, ...selection };
     const nativeRef = useRef<MenuViewRef>(null);
 
     useImperativeHandle(
