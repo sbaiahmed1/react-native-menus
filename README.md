@@ -196,8 +196,8 @@ Menu rows live outside the React tree. Give the trigger its own `testID` and use
 | Surface | How to locate an item |
 | --- | --- |
 | iOS | Use the action's accessibility identifier with Detox, XCUITest, or Appium. |
-| Android dialog | Match the row's resource ID with Detox, UiAutomator, or Appium. |
-| Android tooltip | Match visible text for compatibility with the system popup menu. Use a dialog when you need stable row IDs. |
+| Android dialog or advanced tooltip | Match the row’s resource ID using the item’s `testID` or, by default, its `identifier`. |
+| Android system popup (simple tooltip) | Match visible text. The system popup does not expose custom row IDs. |
 
 ```js
 // Detox, with testID="sort-menu" on the trigger and identifier="date" on the item

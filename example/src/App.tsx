@@ -136,12 +136,14 @@ function Preferences() {
       <View style={[styles.commands, styles.divider]}>
         <Text style={styles.caption}>Theme ref</Text>
         <Pressable
+          style={styles.command}
           accessibilityRole="button"
           onPress={() => menu.current?.open()}
         >
           <Text style={styles.link}>Open</Text>
         </Pressable>
         <Pressable
+          style={styles.command}
           accessibilityRole="button"
           onPress={() => menu.current?.close()}
         >
@@ -341,10 +343,15 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   caption: { flexGrow: 1, color: '#59667F' },
+  command: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   link: {
     fontSize: 15,
     fontWeight: '600',
-    paddingVertical: 16,
     color: '#3456DA',
   },
   button: {
