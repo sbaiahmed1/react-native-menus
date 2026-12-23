@@ -8,15 +8,19 @@ describe('menu items passed to Fabric', () => {
   it('clears single selection when controlled multi-selection is empty', () => {
     expect(selectionProps('copy')).toEqual({
       multiple: false,
+      hasSelectedIdentifier: true,
       selectedIdentifier: 'copy',
     });
     expect(selectionProps('copy', [])).toStrictEqual({
       multiple: true,
+      hasSelectedIdentifier: false,
       selectedIdentifier: undefined,
     });
   });
 
   it('keeps an explicitly selected empty identifier distinct from no selection', () => {
+    expect(selectionProps('').hasSelectedIdentifier).toBe(true);
+    expect(selectionProps().hasSelectedIdentifier).toBe(false);
     const row = { ...copy, identifier: '' };
     expect(flattenMenuItems([row], undefined, false, '')[0]?.checked).toBe(
       true

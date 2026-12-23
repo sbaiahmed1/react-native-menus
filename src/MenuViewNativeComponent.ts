@@ -76,6 +76,8 @@ export interface NativeProps extends ViewProps {
   uncheckedColor?: string;
   menuItems?: ReadonlyArray<NativeMenuItem>;
   multiple?: boolean;
+  /** Fabric string props collapse absent and explicitly empty values. */
+  hasSelectedIdentifier?: boolean;
   iosElementSize?: WithDefault<'auto' | 'small' | 'medium' | 'large', 'auto'>;
   androidMenuWidth?: Int32;
   androidMenuMaxHeight?: Int32;

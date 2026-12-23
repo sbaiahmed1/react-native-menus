@@ -15,6 +15,7 @@ export function selectionProps(
   const multiple = selectedIdentifiers !== undefined;
   return {
     multiple,
+    hasSelectedIdentifier: !multiple && selectedIdentifier !== undefined,
     selectedIdentifier: multiple ? undefined : selectedIdentifier,
   };
 }
