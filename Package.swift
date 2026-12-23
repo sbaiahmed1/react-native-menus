@@ -8,18 +8,15 @@ let package = Package(
     products: [
         .library(name: "ReactNativeMenus", targets: ["ReactNativeMenus"]),
     ],
-    // React Native resolves these relative to the app's autolinked package.
+    // ReactCodegen supplies the React headers for both local and remote artifacts.
     dependencies: [
-        .package(name: "ReactNative", path: "../../../../xcframeworks"),
         .package(name: "React-GeneratedCode", path: "../../../ios"),
     ],
     targets: [
         .target(
             name: "ReactNativeMenus",
             dependencies: [
-                .product(name: "ReactHeaders", package: "ReactNative"),
-                .product(name: "ReactNativeHeaders", package: "ReactNative"),
-                .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
+                .product(name: "ReactCodegen", package: "React-GeneratedCode"),
                 .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
             ],
             path: "ios",
