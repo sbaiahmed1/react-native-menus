@@ -88,9 +88,14 @@ const filters: readonly MenuItem[] = [
   },
 ];
 
+const partialFilters = filters.map((item) =>
+  item.identifier === 'unread' ? { ...item, state: 'mixed' as const } : item
+);
+
 const alignments = ['start', 'center', 'end'] as const;
 
 export default function AdvancedMenu() {
+  const [partial, setPartial] = useState(true);
   const [selected, setSelected] = useState(['pinned']);
   const [alignment, setAlignment] =
     useState<(typeof alignments)[number]>('end');
@@ -142,13 +147,14 @@ export default function AdvancedMenu() {
         androidMenuElevation={10}
         iosElementSize="large"
         androidDisplayMode={tooltip ? 'tooltip' : 'dialog'}
-        menuItems={filters}
+        menuItems={partial ? partialFilters : filters}
         selectedIdentifiers={selected}
         keepOpenOnSelect
         onMenuOpen={() => setVisible(true)}
         onMenuClose={() => setVisible(false)}
         onMenuSelect={({ nativeEvent: { identifier } }) => {
           if (identifier === 'done') return;
+          if (identifier === 'unread') setPartial(false);
           setSelected((ids) =>
             ids.includes(identifier)
               ? ids.filter((id) => id !== identifier)

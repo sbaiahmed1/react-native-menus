@@ -16,7 +16,7 @@ using namespace facebook::react;
 static auto menuFields(const MenuViewMenuItemsStruct &item)
 {
     return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol, item.iosImage, item.iconSize,
-                    item.checked, item.keepOpenOnSelect, item.destructive, item.disabled,
+                    item.checked, item.mixed, item.keepOpenOnSelect, item.destructive, item.disabled,
                     item.iosDisplayInline, item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
                     item.accessibilityHint, item.testID);
 }
@@ -405,9 +405,8 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
             if (@available(iOS 16.0, *)) {
                 if (item.keepOpenOnSelect) action.attributes |= UIMenuElementAttributesKeepsMenuPresented;
             }
-            if (item.checked || (!props.selectedIdentifier.empty() && item.identifier == props.selectedIdentifier)) {
-                action.state = UIMenuElementStateOn;
-            }
+            action.state = item.mixed ? UIMenuElementStateMixed :
+                (item.checked ? UIMenuElementStateOn : UIMenuElementStateOff);
             element = action;
         }
 
@@ -512,7 +511,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
     const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
     if (props.selectedIdentifier.empty()) return nil;
     for (const auto &item : props.menuItems) {
-        if (item.identifier == props.selectedIdentifier) {
+        if (item.checked && item.identifier == props.selectedIdentifier) {
             return item.accessibilityLabel.empty() ? @(item.title.c_str()) : @(item.accessibilityLabel.c_str());
         }
     }

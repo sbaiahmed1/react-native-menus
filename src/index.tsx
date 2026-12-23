@@ -60,8 +60,14 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
       ...rest
     } = props;
     const items = React.useMemo(
-      () => flattenMenuItems(menuItems, selectedIdentifiers, keepOpenOnSelect),
-      [menuItems, selectedIdentifiers, keepOpenOnSelect]
+      () =>
+        flattenMenuItems(
+          menuItems,
+          selectedIdentifiers,
+          keepOpenOnSelect,
+          selectedIdentifier
+        ),
+      [menuItems, selectedIdentifiers, keepOpenOnSelect, selectedIdentifier]
     );
     const nativeProps = {
       ...rest,

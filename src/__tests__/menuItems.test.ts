@@ -16,6 +16,29 @@ describe('menu items passed to Fabric', () => {
     });
   });
 
+  it('resolves explicit leaf states before controlled selection', () => {
+    const rows: MenuItem[] = [
+      { ...group, state: 'mixed', children: [{ ...copy, state: 'mixed' }] },
+      { ...paste, state: 'off' },
+      { identifier: 'save', title: 'Save', state: 'on' },
+    ];
+    expect(
+      flattenMenuItems(rows, ['copy', 'paste']).map(({ checked, mixed }) => [
+        checked,
+        mixed,
+      ])
+    ).toEqual([
+      [false, false],
+      [false, true],
+      [false, false],
+      [true, false],
+    ]);
+    expect(flattenMenuItems([copy], undefined, false, 'copy')[0]?.checked).toBe(
+      true
+    );
+    expect(flattenMenuItems([copy], [], false, 'copy')[0]?.checked).toBe(false);
+  });
+
   it('preserves order and references the right parent at each level', () => {
     const items = flattenMenuItems([
       {

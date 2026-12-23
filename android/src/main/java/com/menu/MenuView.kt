@@ -126,7 +126,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         accessibilityLabelProp?.takeIf { it.isNotEmpty() }?.let { return it }
 
         selectedItemIdentifier?.let { selected ->
-            flatItems.firstOrNull { it.identifier == selected }?.let { item ->
+            flatItems.firstOrNull { it.identifier == selected && isSelected(selected) }?.let { item ->
                 // Fall through rather than return an empty name: setMenuItems stores an
                 // absent title as "", so a selected item with neither a label nor a title
                 // would otherwise leave the trigger announced with no name at all.
@@ -438,7 +438,7 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun currentItems() = path.lastOrNull()?.children ?: menuItems
 
-    private fun isSelected(id: String) = if (multiple) id in checkedItems else id == selectedItemIdentifier
+    private fun isSelected(id: String) = id in checkedItems
 
     private fun updateChecks() {
         indicators.forEach { (id, button) -> button.isChecked = isSelected(id) }
@@ -502,7 +502,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         if (tooltip && !multiple && menuAlignment == "auto" &&
             androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
             androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
-            menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
+            menuItems.none { it.mixed || !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
             showTooltipMenu()
             return
         }
@@ -584,7 +584,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             }
             
             // Handle selection state
-            if (identifier == selectedItemIdentifier) {
+            if (isSelected(identifier)) {
                 menuItem.isCheckable = true
                 menuItem.isChecked = true
             }
@@ -802,7 +802,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         menuItems.forEachIndexed { index, item ->
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
-            val indicator = if (multiple) CheckBox(context) else RadioButton(context)
+            val indicator = if (multiple || item.mixed) CheckBox(context) else RadioButton(context)
             indicator.apply {
                 isEnabled = enabled
                 isChecked = isSelected(item.identifier)
@@ -869,6 +869,10 @@ class MenuView(context: Context) : FrameLayout(context) {
                         append(", ")
                         append(itemSubtitle)
                     }
+                    if (item.mixed && android.os.Build.VERSION.SDK_INT < 30) {
+                        append(", ")
+                        append(context.getString(R.string.react_native_menus_mixed))
+                    }
                     if (destructive) {
                         append(", ")
                         append(DESTRUCTIVE_ANNOUNCEMENT)
@@ -880,6 +884,9 @@ class MenuView(context: Context) : FrameLayout(context) {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                         super.onInitializeAccessibilityNodeInfo(host, info)
                         info.className = if (submenu) Button::class.java.name else indicator.javaClass.name
+                        if (item.mixed && android.os.Build.VERSION.SDK_INT >= 30) {
+                            info.stateDescription = context.getString(R.string.react_native_menus_mixed)
+                        }
                         info.isCheckable = !submenu
                         info.isChecked = !submenu && indicator.isChecked
                         info.isSelected = !submenu && indicator.isChecked
@@ -967,6 +974,19 @@ class MenuView(context: Context) : FrameLayout(context) {
                     text = if (this@MenuView.layoutDirection == View.LAYOUT_DIRECTION_RTL) "‹" else "›"
                     textSize = 24f
                     setTextColor(item.tintColor ?: getTextColor())
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+            } else if (item.mixed) {
+                itemContainer.addView(TextView(context).apply {
+                    text = "−"
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(item.tintColor ?: Color.parseColor(checkedColor))
+                        cornerRadius = dp(3).toFloat()
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { setMargins(dp(6),0,dp(6),0) }
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
             } else {

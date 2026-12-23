@@ -11,6 +11,7 @@ export interface NativeMenuItem {
   /** One-based index into the flattened list, or zero at the root. */
   parent: Int32;
   checked: boolean;
+  mixed: boolean;
   /** Override the menu default for this action (iOS 16+ and Android). */
   keepOpenOnSelect?: boolean;
   /** Android title color and fallback iOS symbol tint (#RRGGBB). */

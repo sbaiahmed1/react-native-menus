@@ -180,6 +180,7 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 | `disabled` | Show the item but prevent selection. |
 | `destructive` | Mark an action such as Delete as destructive. |
 | `separatorBefore` | Start a new group. Ignored on the first item. |
+| `state` | Set a leaf to `on`, `off` or `mixed`. Explicit state overrides both selection props. Omit it to follow the menu again. A tap emits the usual selection event so your app can update the state. |
 | `iosDisplayInline` | Display a submenu’s children under its title on iOS. Android retains the submenu. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |

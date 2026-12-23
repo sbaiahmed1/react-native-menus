@@ -1,3 +1,4 @@
 <resources>
     <string name="react_native_menus_back">Back from %1$s</string>
+    <string name="react_native_menus_mixed">Partially selected</string>
 </resources>
