@@ -4,9 +4,19 @@ import type {
   BubblingEventHandler,
   DirectEventHandler,
   WithDefault,
+  Int32,
 } from 'react-native/Libraries/Types/CodegenTypesNamespace';
 
-export interface MenuItem {
+export interface NativeMenuItem {
+  /** One-based index into the flattened list, or zero at the root. */
+  parent: Int32;
+  checked: boolean;
+  /** Override the menu default for this action (iOS 16+ and Android). */
+  keepOpenOnSelect?: boolean;
+  /** Android title color and fallback iOS symbol tint (#RRGGBB). */
+  color?: string;
+  /** iOS symbol or Android checked indicator tint (#RRGGBB). */
+  tintColor?: string;
   identifier: string;
   title: string;
   subtitle?: string;
@@ -15,7 +25,7 @@ export interface MenuItem {
   disabled?: boolean;
   /**
    * Start a new group before this item. Ignored for the first item.
-   * Android tooltips show dividers on API 28 and later. Use the default
+   * Simple Android tooltips show dividers on API 28 and later. Use the default
    * dialog mode if you need visible dividers on API 24–27.
    */
   separatorBefore?: boolean;
@@ -38,7 +48,7 @@ export interface MenuItem {
    * Defaults to `identifier`, so every item is already addressable without setting this —
    * use it only to decouple the test handle from your business identifier.
    *
-   * Not supported on Android with `androidDisplayMode="tooltip"`: those rows are
+   * Simple Android tooltips use system menu rows. Those rows are
    * `MenuItem`s rather than views, and have nowhere to carry a resource id.
    */
   testID?: string;
@@ -55,7 +65,10 @@ export interface NativeProps extends ViewProps {
   color?: string;
   checkedColor?: string;
   uncheckedColor?: string;
-  menuItems?: ReadonlyArray<MenuItem>;
+  menuItems?: ReadonlyArray<NativeMenuItem>;
+  multiple?: boolean;
+  /** Preferred trigger alignment on iOS and in Android tooltip mode. */
+  menuAlignment?: WithDefault<'auto' | 'start' | 'center' | 'end', 'auto'>;
   selectedIdentifier?: string;
   disabled?: boolean;
   androidDisplayMode?: WithDefault<'dialog' | 'tooltip', 'dialog'>;

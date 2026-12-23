@@ -7,14 +7,41 @@
 
 #import <React/RCTConversions.h>
 
+#include <algorithm>
+#include <tuple>
+
 using namespace facebook::react;
+
+// Codegen only provides operator== when RN_SERIALIZABLE_STATE is enabled.
+static auto menuFields(const MenuViewMenuItemsStruct &item)
+{
+    return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol,
+                    item.checked, item.keepOpenOnSelect, item.destructive, item.disabled,
+                    item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
+                    item.accessibilityHint, item.testID);
+}
 
 // Observe UIKit's presentation lifecycle, including dismissal without a selection.
 @interface RNMenusButton : UIButton
+@property (nonatomic) MenuViewMenuAlignment alignment;
 @property (nonatomic, copy) void (^visibilityChanged)(BOOL);
 @end
 
 @implementation RNMenusButton
+
+- (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)configuration
+{
+    if (self.alignment == MenuViewMenuAlignment::Auto) {
+        return [super menuAttachmentPointForConfiguration:configuration];
+    }
+    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    CGFloat x = CGRectGetMidX(self.bounds);
+    if (self.alignment != MenuViewMenuAlignment::Center) {
+        BOOL right = (self.alignment == MenuViewMenuAlignment::End) != rtl;
+        x = right ? CGRectGetMaxX(self.bounds) : CGRectGetMinX(self.bounds);
+    }
+    return CGPointMake(x, CGRectGetMaxY(self.bounds));
+}
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
     willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration
@@ -45,7 +72,8 @@ using namespace facebook::react;
 @implementation MenuView {
     UIView *_childView;
     RNMenusButton *_menuButton;
-    NSArray<NSDictionary *> *_menuItems;
+    BOOL _menuVisible;
+    UIMenu *_pendingMenu;
     UIColor *_textColor;
     UIColor *_checkedColor;
     UIColor *_uncheckedColor;
@@ -55,7 +83,6 @@ using namespace facebook::react;
     NSString *_accessibilityLabelProp;
     NSString *_menuAccessibilityHint;
     NSString *_menuTitle;
-    NSString *_selectedIdentifier;
     BOOL _enforceMinimumTouchTarget;
 }
 
@@ -131,11 +158,17 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         [_menuButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [_menuButton.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
     ]];
-    [self updateDisabledState];
+    [self updateMenu];
+    [self updateAccessibility];
 }
 
 - (void)menuVisibilityChanged:(BOOL)visible
 {
+    _menuVisible = visible;
+    if (!visible && _pendingMenu) {
+        _menuButton.menu = _pendingMenu;
+        _pendingMenu = nil;
+    }
     if (!_eventEmitter) return;
     auto emitter = std::static_pointer_cast<const MenuViewEventEmitter>(_eventEmitter);
     if (visible) {
@@ -176,6 +209,8 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     if (_menuButton) {
         // Dismiss any menu still on screen so it doesn't outlive the view that owns it
         [self close];
+        _menuVisible = NO;
+        _pendingMenu = nil;
         [_menuButton removeFromSuperview];
         // Clear the menu to prevent any lingering references
         _menuButton.menu = nil;
@@ -218,11 +253,7 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     _longPress = newViewProps.activationMode == MenuViewActivationMode::LongPress;
     _menuButton.showsMenuAsPrimaryAction = !_longPress;
 
-    // Update disabled state
-    if (oldViewProps.disabled != newViewProps.disabled) {
-        _disabled = newViewProps.disabled;
-        [self updateDisabledState];
-    }
+    _disabled = newViewProps.disabled;
 
     // Accessibility inputs. `accessibilityLabel` comes from the base ViewProps, so an app
     // sets it exactly as it would on any other View.
@@ -253,194 +284,113 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         }
     }
 
-    // Update menu items
-    bool menuItemsChanged = (oldViewProps.menuItems.size() != newViewProps.menuItems.size()) || (_menuItems == nil);
-
-    if (!menuItemsChanged && _menuItems != nil) {
-        // Check if any menu item content changed
-        for (size_t i = 0; i < newViewProps.menuItems.size(); i++) {
-            const auto &newItem = newViewProps.menuItems[i];
-            const auto &oldItem = oldViewProps.menuItems[i];
-            bool contentChanged = (newItem.identifier != oldItem.identifier) || (newItem.title != oldItem.title);
-            #ifdef __cplusplus
-            // Also detect icon changes so menu can be rebuilt with updated images
-            contentChanged = contentChanged || (newItem.iosSymbol != oldItem.iosSymbol);
-            // Detect new properties
-            contentChanged = contentChanged || (newItem.subtitle != oldItem.subtitle);
-            contentChanged = contentChanged || (newItem.destructive != oldItem.destructive);
-            contentChanged = contentChanged || (newItem.disabled != oldItem.disabled);
-            contentChanged = contentChanged || (newItem.separatorBefore != oldItem.separatorBefore);
-            // Accessibility fields are baked into each UIAction, so the menu has to be
-            // rebuilt when they change — otherwise the old label/hint/test id sticks until
-            // some other tracked field happens to change.
-            contentChanged = contentChanged || (newItem.accessibilityLabel != oldItem.accessibilityLabel);
-            contentChanged = contentChanged || (newItem.accessibilityHint != oldItem.accessibilityHint);
-            contentChanged = contentChanged || (newItem.testID != oldItem.testID);
-            #endif
-            if (contentChanged) {
-                menuItemsChanged = true;
-                break;
-            }
-        }
-    }
-
-    // Detect selectedIdentifier change
-    bool selectedIdentifierChanged = (oldViewProps.selectedIdentifier != newViewProps.selectedIdentifier);
-    NSString *currentSelectedIdentifier = nil;
-    if (!newViewProps.selectedIdentifier.empty()) {
-        currentSelectedIdentifier = [[NSString alloc] initWithUTF8String:newViewProps.selectedIdentifier.c_str()];
-    }
-    _selectedIdentifier = currentSelectedIdentifier;
-
-    if (menuItemsChanged) {
-        NSMutableArray *items = [[NSMutableArray alloc] init];
-        for (const auto &item : newViewProps.menuItems) {
-            NSString *identifier = [[NSString alloc] initWithUTF8String:item.identifier.c_str()];
-            NSString *title = [[NSString alloc] initWithUTF8String:item.title.c_str()];
-            NSString *symbol = nil;
-            NSString *subtitle = nil;
-            BOOL destructive = NO;
-            
-            #ifdef __cplusplus
-            if (!item.iosSymbol.empty()) {
-                symbol = [[NSString alloc] initWithUTF8String:item.iosSymbol.c_str()];
-            }
-            if (!item.subtitle.empty()) {
-                subtitle = [[NSString alloc] initWithUTF8String:item.subtitle.c_str()];
-            }
-            destructive = item.destructive;
-            #endif
-            
-            NSMutableDictionary *dict = [@{ @"identifier": identifier, @"title": title } mutableCopy];
-            dict[@"disabled"] = @(item.disabled);
-            dict[@"separatorBefore"] = @(item.separatorBefore);
-            if (symbol) {
-                dict[@"iosSymbol"] = symbol;
-            }
-            if (subtitle) {
-                dict[@"subtitle"] = subtitle;
-            }
-            if (destructive) {
-                dict[@"destructive"] = @(YES);
-            }
-            if (!item.accessibilityLabel.empty()) {
-                dict[@"accessibilityLabel"] = [[NSString alloc] initWithUTF8String:item.accessibilityLabel.c_str()];
-            }
-            if (!item.accessibilityHint.empty()) {
-                dict[@"accessibilityHint"] = [[NSString alloc] initWithUTF8String:item.accessibilityHint.c_str()];
-            }
-            if (!item.testID.empty()) {
-                dict[@"testID"] = [[NSString alloc] initWithUTF8String:item.testID.c_str()];
-            }
-
-            [items addObject:dict];
-        }
-        _menuItems = [items copy];
-        [self updateMenuItems:_menuItems selectedIdentifier:currentSelectedIdentifier];
-    } else if (selectedIdentifierChanged || newViewProps.title != oldViewProps.title) {
-        [self updateMenuItems:_menuItems selectedIdentifier:currentSelectedIdentifier];
-    }
-
-    [self updateAccessibility];
-
+    const auto &before = oldViewProps.menuItems;
+    const auto &after = newViewProps.menuItems;
+    bool rebuild = !std::equal(before.begin(), before.end(), after.begin(), after.end(),
+                               [](const auto &a, const auto &b) { return menuFields(a) == menuFields(b); }) ||
+                   oldViewProps.selectedIdentifier != newViewProps.selectedIdentifier ||
+                   oldViewProps.disabled != newViewProps.disabled ||
+                   oldViewProps.title != newViewProps.title;
     [super updateProps:props oldProps:oldProps];
+    _menuButton.alignment = newViewProps.menuAlignment;
+    if (rebuild) [self updateMenu];
+    [self updateAccessibility];
 }
 
-- (void)updateMenuItems:(NSArray<NSDictionary *> *)menuItems selectedIdentifier:(NSString *)selectedIdentifier
-{
-    if (!_menuButton) {
-        // Menu button not set yet, will be updated when child view is added
-        return;
-    }
+using MenuLevels = std::vector<std::vector<size_t>>;
 
-    if (_disabled || menuItems.count == 0) {
+- (void)updateMenu
+{
+    if (!_menuButton) return;
+    const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    _menuButton.alignment = props.menuAlignment;
+    _menuButton.enabled = !_disabled;
+    _menuButton.userInteractionEnabled = !_disabled;
+    if (_disabled || props.menuItems.empty()) {
+        _pendingMenu = nil;
+        [self close];
         _menuButton.menu = nil;
         return;
     }
 
+    // Zero denotes the root. Only accept earlier parents to prevent cycles.
+    MenuLevels levels(props.menuItems.size() + 1);
+    for (size_t i = 0; i < props.menuItems.size(); ++i) {
+        int parent = props.menuItems[i].parent;
+        if (parent >= 0 && (size_t)parent <= i) levels[parent].push_back(i);
+    }
+    NSMutableDictionary<NSString *, UIMenu *> *submenus = _menuVisible ? [NSMutableDictionary dictionary] : nil;
+    NSArray *elements = [self elementsAt:0 levels:levels props:props submenus:submenus];
+    UIMenu *menu = [UIMenu menuWithTitle:_menuTitle ?: @"" children:elements];
+    if (!_menuVisible) {
+        _menuButton.menu = menu;
+    } else {
+        // Reassigning UIButton.menu while it is presented resets navigation.
+        _pendingMenu = menu;
+        [[self activeMenuInteraction] updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
+            // UIKit requests an update for each visible level, including the root.
+            UIMenu *updated = submenus[visible.identifier] ?: menu;
+            return [visible menuByReplacingChildren:updated.children];
+        }];
+    }
+}
+
+- (NSArray<UIMenuElement *> *)elementsAt:(size_t)parent
+                                 levels:(const MenuLevels &)levels
+                                  props:(const MenuViewProps &)props
+                               submenus:(NSMutableDictionary<NSString *, UIMenu *> *)submenus
+{
     NSMutableArray<UIMenuElement *> *groups = [NSMutableArray array];
     NSMutableArray<UIMenuElement *> *actions = [NSMutableArray array];
     __weak MenuView *weakSelf = self;
 
-    for (NSDictionary *item in menuItems) {
-        if ([item[@"separatorBefore"] boolValue] && actions.count) {
+    for (size_t index : levels[parent]) {
+        const auto &item = props.menuItems[index];
+        if (item.separatorBefore && actions.count) {
             [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
                                             options:UIMenuOptionsDisplayInline children:actions]];
             actions = [NSMutableArray array];
         }
-        NSString *identifier = item[@"identifier"];
-        NSString *title = item[@"title"];
-        NSString *symbol = item[@"iosSymbol"];
-        NSString *subtitle = item[@"subtitle"];
-        BOOL destructive = [item[@"destructive"] boolValue];
-        
-        UIImage *image = nil;
-        if (symbol && symbol.length > 0) {
-            image = [UIImage systemImageNamed:symbol];
-        }
+        NSString *identifier = @(item.identifier.c_str());
+        NSString *title = @(item.title.c_str());
+        UIImage *image = item.iosSymbol.empty() ? nil : [UIImage systemImageNamed:@(item.iosSymbol.c_str())];
+        const auto &tint = item.tintColor.empty() ? item.color : item.tintColor;
+        UIColor *color = [self hexStringToColor:@(tint.c_str())];
+        if (color) image = [image imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
 
-        UIAction *action = [UIAction actionWithTitle:title
-                                               image:image
-                                          identifier:identifier
-                                             handler:^(__kindof UIAction * _Nonnull action) {
-            [weakSelf selectMenuItem:identifier title:title];
-        }];
-
-        // Set attributes
-        if (destructive) {
-            action.attributes = UIMenuElementAttributesDestructive;
-        }
-        
-        if ([item[@"disabled"] boolValue]) {
-            action.attributes |= UIMenuElementAttributesDisabled;
-        }
-
-        // Set subtitle if available (iOS 15+)
-        if (subtitle && subtitle.length > 0) {
-            if (@available(iOS 15.0, *)) {
-                action.subtitle = subtitle;
-            } else {
-                // Fallback for older iOS versions
-                action.discoverabilityTitle = subtitle;
+        UIMenuElement *element;
+        if (!levels[index + 1].empty() && !item.disabled) {
+            NSArray *children = [self elementsAt:index + 1 levels:levels props:props submenus:submenus];
+            UIMenu *submenu = [UIMenu menuWithTitle:title image:image identifier:identifier options:0 children:children];
+            submenus[identifier] = submenu;
+            element = submenu;
+        } else {
+            UIAction *action = [UIAction actionWithTitle:title image:image identifier:identifier
+                                                 handler:^(__kindof UIAction *action) {
+                [weakSelf selectMenuItem:identifier title:title];
+            }];
+            if (item.destructive) action.attributes |= UIMenuElementAttributesDestructive;
+            if (item.disabled) action.attributes |= UIMenuElementAttributesDisabled;
+            if (@available(iOS 16.0, *)) {
+                if (item.keepOpenOnSelect) action.attributes |= UIMenuElementAttributesKeepsMenuPresented;
             }
+            if (item.checked || (!props.selectedIdentifier.empty() && item.identifier == props.selectedIdentifier)) {
+                action.state = UIMenuElementStateOn;
+            }
+            element = action;
         }
 
-        // Set state based on current selection (controlled via props)
-        if (selectedIdentifier != nil && ![selectedIdentifier isEqualToString:@""] && [identifier isEqualToString:selectedIdentifier]) {
-            action.state = UIMenuElementStateOn;
-        }
-
-        // Test identifier, defaulting to the item's own identifier so every item is
-        // addressable without extra props. `UIMenuElement` conforms to
-        // UIAccessibilityIdentification (see UIAccessibilityIdentification.h), so this is
-        // documented API; that UIKit then surfaces it on the rendered menu item is the part
-        // verified by hand, against the live accessibility tree on iOS 26.
-        NSString *itemTestID = item[@"testID"];
-        NSString *resolvedTestID = itemTestID.length > 0 ? itemTestID : identifier;
-        if (resolvedTestID.length > 0) {
-            action.accessibilityIdentifier = resolvedTestID;
-        }
-
-        // Best-effort per-item accessibility. UIKit builds the menu's own UI and does not
-        // document honouring these on a UIMenuElement, so `title`/`subtitle` remain the
-        // reliable announcement on iOS; setting them is harmless where ignored.
-        NSString *itemLabel = item[@"accessibilityLabel"];
-        NSString *itemHint = item[@"accessibilityHint"];
-        if (itemLabel.length > 0) {
-            action.accessibilityLabel = itemLabel;
-        }
-        if (itemHint.length > 0) {
-            action.accessibilityHint = itemHint;
-        }
-
-        [actions addObject:action];
+        if (!item.subtitle.empty()) element.subtitle = @(item.subtitle.c_str());
+        element.accessibilityIdentifier = item.testID.empty() ? identifier : @(item.testID.c_str());
+        if (!item.accessibilityLabel.empty()) element.accessibilityLabel = @(item.accessibilityLabel.c_str());
+        if (!item.accessibilityHint.empty()) element.accessibilityHint = @(item.accessibilityHint.c_str());
+        [actions addObject:element];
     }
 
-    if (groups.count) {
-        [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
-                                        options:UIMenuOptionsDisplayInline children:actions]];
-    }
-    _menuButton.menu = [UIMenu menuWithTitle:_menuTitle ?: @"" children:groups.count ? groups : actions];
+    if (!groups.count) return actions;
+    [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
+                                    options:UIMenuOptionsDisplayInline children:actions]];
+    return groups;
 }
 
 /**
@@ -521,20 +471,15 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 /** The selected item's own accessibilityLabel, falling back to its visible title. */
 - (NSString *)labelFromSelectedItem
 {
-    if (_selectedIdentifier.length == 0) {
-        return nil;
-    }
-
-    for (NSDictionary *item in _menuItems) {
-        if ([item[@"identifier"] isEqualToString:_selectedIdentifier]) {
-            NSString *itemLabel = item[@"accessibilityLabel"];
-            return itemLabel.length > 0 ? itemLabel : item[@"title"];
+    const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    if (props.selectedIdentifier.empty()) return nil;
+    for (const auto &item : props.menuItems) {
+        if (item.identifier == props.selectedIdentifier) {
+            return item.accessibilityLabel.empty() ? @(item.title.c_str()) : @(item.accessibilityLabel.c_str());
         }
     }
     return nil;
 }
-
-#pragma mark - Minimum touch target
 
 /** Bounds grown to at least 44pt on each axis, centred. Never affects layout. */
 - (CGRect)minimumTouchTargetRect
@@ -599,23 +544,6 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 }
 
 #pragma mark -
-
-- (void)updateDisabledState
-{
-    if (_menuButton) {
-        _menuButton.enabled = !_disabled;
-        _menuButton.userInteractionEnabled = !_disabled;
-
-        // If disabled, remove the menu
-        if (_disabled) {
-            _menuButton.menu = nil;
-        } else {
-            // Re-enable menu if not disabled
-            [self updateMenuItems:_menuItems selectedIdentifier:_selectedIdentifier];
-        }
-        [self updateAccessibility];
-    }
-}
 
 - (void)selectMenuItem:(NSString *)identifier title:(NSString *)title
 {

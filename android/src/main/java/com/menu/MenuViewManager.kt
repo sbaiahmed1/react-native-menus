@@ -55,6 +55,16 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.setDisabled(disabled)
     }
 
+    @ReactProp(name = "multiple")
+    fun setMultiple(view: MenuView, multiple: Boolean) {
+        view.setMultiple(multiple)
+    }
+
+    @ReactProp(name = "menuAlignment")
+    fun setMenuAlignment(view: MenuView, alignment: String?) {
+        view.menuAlignment = alignment ?: "auto"
+    }
+
     @ReactProp(name = "activationMode")
     fun setActivationMode(view: MenuView, mode: String?) {
         view.setActivationMode(mode)

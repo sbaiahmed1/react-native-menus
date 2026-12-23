@@ -1,437 +1,358 @@
-import { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
-  Alert,
-  Button,
   Platform,
-  SafeAreaView,
-  Switch,
+  Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
-import { MenuView, asSFSymbol, type NativeRef } from 'react-native-menus';
+import { MenuView, type MenuItem, type NativeRef } from 'react-native-menus';
+import AdvancedMenu from './AdvancedMenu';
 
-const InteractionExample = () => {
+const choices = [
+  {
+    id: 'sort',
+    title: 'Sort by',
+    icon: '↓',
+    color: '#2456CF',
+    background: '#E8EFFF',
+    items: [
+      { identifier: 'date', title: 'Date', iosSymbol: 'calendar' },
+      { identifier: 'name', title: 'Name', iosSymbol: 'textformat' },
+      { identifier: 'rating', title: 'Rating', iosSymbol: 'star.fill' },
+      { identifier: 'size', title: 'Size', iosSymbol: 'square.stack.3d.up' },
+    ],
+  },
+  {
+    id: 'priority',
+    title: 'Priority',
+    icon: '!',
+    color: '#AF4217',
+    background: '#FFEBDC',
+    items: [
+      { identifier: 'medium', title: 'Medium', iosSymbol: 'equal' },
+      { identifier: 'low', title: 'Low', iosSymbol: 'arrow.down' },
+      { identifier: 'high', title: 'High', iosSymbol: 'arrow.up' },
+      {
+        identifier: 'urgent',
+        title: 'Urgent',
+        iosSymbol: 'exclamationmark.triangle',
+        tintColor: '#DC492A',
+      },
+    ],
+  },
+  {
+    id: 'theme',
+    title: 'Menu theme',
+    icon: '◐',
+    color: '#7840B5',
+    background: '#F1E8FF',
+    items: [
+      { identifier: 'system', title: 'System', iosSymbol: 'gearshape' },
+      { identifier: 'light', title: 'Light', iosSymbol: 'sun.max' },
+      { identifier: 'dark', title: 'Dark', iosSymbol: 'moon.fill' },
+    ],
+  },
+] as const;
+
+const actions: MenuItem[] = [
+  { identifier: 'reply', title: 'Reply', iosSymbol: 'arrowshape.turn.up.left' },
+  {
+    identifier: 'forward',
+    title: 'Forward',
+    iosSymbol: 'arrowshape.turn.up.right',
+  },
+  {
+    identifier: 'copy',
+    title: 'Copy',
+    iosSymbol: 'doc.on.doc',
+    separatorBefore: true,
+  },
+  {
+    identifier: 'paste',
+    title: 'Paste',
+    disabled: true,
+    iosSymbol: 'doc.on.clipboard',
+  },
+  {
+    identifier: 'archive',
+    title: 'Archive',
+    iosSymbol: 'archivebox',
+    subtitle: 'Move out of the inbox',
+  },
+  {
+    identifier: 'remove',
+    title: 'Remove',
+    iosSymbol: 'trash',
+    separatorBefore: true,
+    destructive: true,
+    accessibilityLabel: 'Remove message',
+    accessibilityHint: 'This is a demo action',
+    testID: 'message-remove',
+  },
+];
+
+function Preferences() {
+  const menu = useRef<NativeRef>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const theme = values.theme;
+  return (
+    <View style={styles.card}>
+      {choices.map(({ id, title, icon, color, background, items }, index) => {
+        const current =
+          items.find((item) => item.identifier === values[id]) ?? items[0];
+        return (
+          <MenuView
+            key={id}
+            ref={id === 'theme' ? menu : undefined}
+            accessibilityLabel={`${title}, ${current.title}`}
+            menuItems={items}
+            selectedIdentifier={current.identifier}
+            androidDisplayMode="tooltip"
+            themeVariant={
+              theme === 'light' || theme === 'dark' ? theme : 'system'
+            }
+            onMenuSelect={({ nativeEvent }) =>
+              setValues((prev) => ({
+                ...prev,
+                [id]: nativeEvent.identifier,
+              }))
+            }
+          >
+            <View style={[styles.row, index > 0 && styles.divider]}>
+              <View style={[styles.icon, { backgroundColor: background }]}>
+                <Text style={[styles.symbol, { color }]}>{icon}</Text>
+              </View>
+              <Text style={styles.label}>{title}</Text>
+              <Text style={styles.value}>{current.title}</Text>
+              <View style={styles.chevron} />
+            </View>
+          </MenuView>
+        );
+      })}
+      <View style={[styles.commands, styles.divider]}>
+        <Text style={styles.caption}>Theme ref</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => menu.current?.open()}
+        >
+          <Text style={styles.link}>Open</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => menu.current?.close()}
+        >
+          <Text style={styles.link}>Close</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function InteractionExample() {
   const [tooltip, setTooltip] = useState(false);
   const [longPress, setLongPress] = useState(true);
   const [opens, setOpens] = useState(0);
   const [closes, setCloses] = useState(0);
   const [selection, setSelection] = useState('None');
   const label = longPress ? 'Hold for actions' : 'Tap for actions';
-
   return (
-    <View style={styles.demo}>
-      <Text style={styles.subtitle}>Menu interactions</Text>
-      <View style={styles.controls}>
-        <Text>Long press</Text>
+    <View style={styles.card}>
+      <View style={styles.row}>
+        <Text style={styles.label}>Long press</Text>
         <Switch
           accessibilityLabel="Long press"
           value={longPress}
           onValueChange={setLongPress}
         />
-        {Platform.OS === 'android' && (
-          <>
-            <Text>Tooltip</Text>
-            <Switch
-              accessibilityLabel="Tooltip"
-              value={tooltip}
-              onValueChange={setTooltip}
-            />
-          </>
-        )}
       </View>
+      {Platform.OS === 'android' && (
+        <View style={styles.row}>
+          <Text style={styles.label}>Tooltip</Text>
+          <Switch
+            accessibilityLabel="Tooltip"
+            value={tooltip}
+            onValueChange={setTooltip}
+          />
+        </View>
+      )}
       <MenuView
+        title="Message actions"
         accessibilityLabel={label}
+        menuAccessibilityHint="Try an action to see its event below"
         activationMode={longPress ? 'longPress' : 'press'}
         androidDisplayMode={tooltip ? 'tooltip' : 'dialog'}
-        menuItems={[
-          { identifier: 'copy', title: 'Copy', iosSymbol: 'doc.on.doc' },
-          {
-            identifier: 'paste',
-            title: 'Paste',
-            iosSymbol: 'doc.on.clipboard',
-            disabled: true,
-          },
-          {
-            identifier: 'remove',
-            title: 'Remove',
-            iosSymbol: 'trash',
-            separatorBefore: true,
-            destructive: true,
-          },
-        ]}
+        menuItems={actions}
         onMenuOpen={() => setOpens((n) => n + 1)}
         onMenuClose={() => setCloses((n) => n + 1)}
         onMenuSelect={({ nativeEvent }) => setSelection(nativeEvent.title)}
       >
-        <View style={styles.actionButton}>
-          <Text style={styles.actionLabel}>{label}</Text>
+        <View style={styles.button}>
+          <Text style={styles.buttonText}>{label}</Text>
         </View>
       </MenuView>
-      <Text style={styles.hint}>
-        Paste is disabled. Remove starts a new group.
-      </Text>
-      <Text testID="menu-status">
+      <Text testID="menu-status" style={styles.status}>
         Opened {opens} · Closed {closes} · Selected {selection}
       </Text>
     </View>
   );
-};
+}
 
-const App = () => {
-  const themeMenuRef = useRef<NativeRef>(null);
-  const [selectedTheme, setSelectedTheme] = useState<
-    'light' | 'dark' | 'system'
-  >('dark');
-  const [selectedSort, setSelectedSort] = useState('date');
-
-  const handleMenuSelect = (event: {
-    nativeEvent: { identifier: string; title: string };
-  }) => {
-    const { identifier, title } = event.nativeEvent;
-    console.log('Selected:', identifier, title);
-    Alert.alert('Menu Selection', `You selected: ${title}`);
-  };
-
-  const handleThemeSelect = (event: {
-    nativeEvent: { identifier: string; title: string };
-  }) => {
-    setSelectedTheme(
-      event.nativeEvent.identifier as 'light' | 'dark' | 'system'
-    );
-  };
-
-  const handleSortSelect = (event: {
-    nativeEvent: { identifier: string; title: string };
-  }) => {
-    setSelectedSort(event.nativeEvent.identifier);
-  };
-
+export default function App() {
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.content}>
-          <Text style={styles.title}>React Native Menu Examples</Text>
-          <InteractionExample />
-
-          {/* Example 1: Theme Selector */}
-          <View style={styles.menuContainer}>
-            <Text style={styles.subtitle}>1. Theme Selector</Text>
-            <Text style={styles.hint}>Current: {selectedTheme}</Text>
-            <View style={styles.row}>
-              <Button
-                title="Open Programmatically"
-                onPress={() => themeMenuRef.current?.open()}
-              />
-              <Button
-                title="Close"
-                onPress={() => themeMenuRef.current?.close()}
-              />
+    <View style={styles.screen}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        <View style={styles.header}>
+          <View style={styles.brand}>
+            <Text style={styles.kicker}>REACT NATIVE</Text>
+            <Text style={styles.title}>Menus</Text>
+          </View>
+          <View accessible={false} style={styles.art}>
+            <View style={styles.back} />
+            <View style={styles.sheet}>
+              {['#FF9865', '#9DE5CE', '#FFFFFF'].map((color) => (
+                <View key={color} style={styles.line}>
+                  <View style={[styles.dot, { backgroundColor: color }]} />
+                  <View style={styles.stroke} />
+                </View>
+              ))}
             </View>
-            <MenuView
-              ref={themeMenuRef}
-              checkedColor="#007AFF"
-              uncheckedColor="#8E8E93"
-              themeVariant={selectedTheme}
-              androidDisplayMode="tooltip"
-              selectedIdentifier={selectedTheme}
-              menuItems={[
-                {
-                  identifier: 'light',
-                  title: 'Light Mode',
-                  iosSymbol: asSFSymbol('sun.max'),
-                },
-                {
-                  identifier: 'dark',
-                  title: 'Dark Mode',
-                  iosSymbol: asSFSymbol('moon.fill'),
-                },
-                {
-                  identifier: 'system',
-                  title: 'System Default',
-                  iosSymbol: asSFSymbol('gearshape'),
-                },
-              ]}
-              onMenuSelect={handleThemeSelect}
-            >
-              <View style={styles.menuButton}>
-                <Text style={styles.menuButtonText}>
-                  🌓{' '}
-                  {selectedTheme === 'light'
-                    ? 'Light Mode'
-                    : selectedTheme === 'dark'
-                      ? 'Dark Mode'
-                      : 'System Default'}
-                </Text>
-              </View>
-            </MenuView>
-          </View>
-
-          {/* Example 2: Sort Options */}
-          <View style={styles.menuContainer}>
-            <Text style={styles.subtitle}>2. Sort Options</Text>
-            <Text style={styles.hint}>Current: {selectedSort}</Text>
-            <MenuView
-              menuItems={[
-                {
-                  identifier: 'date',
-                  title: 'Date',
-                  iosSymbol: asSFSymbol('calendar'),
-                },
-                {
-                  identifier: 'name',
-                  title: 'Name',
-                  iosSymbol: asSFSymbol('textformat'),
-                },
-                {
-                  identifier: 'rating',
-                  title: 'Rating',
-                  iosSymbol: asSFSymbol('star.fill'),
-                },
-                {
-                  identifier: 'size',
-                  title: 'Size',
-                  iosSymbol: asSFSymbol('square.stack.3d.up'),
-                },
-              ]}
-              selectedIdentifier={selectedSort}
-              onMenuSelect={handleSortSelect}
-            >
-              <View style={styles.menuButton}>
-                <Text style={styles.menuButtonText}>🔽 Sort</Text>
-              </View>
-            </MenuView>
-          </View>
-
-          {/* Example 3: Actions Menu */}
-          <View style={styles.menuContainer}>
-            <Text style={styles.subtitle}>3. Actions</Text>
-            <MenuView
-              menuItems={[
-                {
-                  identifier: 'reply',
-                  title: 'Reply',
-                  iosSymbol: asSFSymbol('arrowshape.turn.up.left'),
-                },
-                {
-                  identifier: 'forward',
-                  title: 'Forward',
-                  iosSymbol: asSFSymbol('arrowshape.turn.up.right'),
-                },
-                {
-                  identifier: 'archive',
-                  title: 'Archive',
-                  iosSymbol: asSFSymbol('archivebox'),
-                },
-                {
-                  identifier: 'delete',
-                  title: 'Delete',
-                  iosSymbol: asSFSymbol('trash'),
-                },
-              ]}
-              onMenuSelect={handleMenuSelect}
-            >
-              <View style={styles.menuButton}>
-                <Text style={styles.menuButtonText}>✉️ Message Actions</Text>
-              </View>
-            </MenuView>
-          </View>
-
-          {/* Example 4: Priority Selector */}
-          <View style={styles.menuContainer}>
-            <Text style={styles.subtitle}>4. Priority Level</Text>
-            <MenuView
-              checkedColor="#FF3B30"
-              menuItems={[
-                {
-                  identifier: 'low',
-                  title: 'Low Priority',
-                  iosSymbol: asSFSymbol('arrow.down'),
-                },
-                {
-                  identifier: 'medium',
-                  title: 'Medium Priority',
-                  iosSymbol: asSFSymbol('equal'),
-                },
-                {
-                  identifier: 'high',
-                  title: 'High Priority',
-                  iosSymbol: asSFSymbol('arrow.up'),
-                },
-                {
-                  identifier: 'urgent',
-                  title: 'Urgent',
-                  iosSymbol: asSFSymbol('exclamationmark.triangle'),
-                },
-              ]}
-              onMenuSelect={handleMenuSelect}
-            >
-              <View style={styles.menuButton}>
-                <Text style={styles.menuButtonText}>⚡ Set Priority</Text>
-              </View>
-            </MenuView>
-          </View>
-
-          {/* Example 6: Complex Menu */}
-          <View style={styles.menuContainer}>
-            <Text style={styles.subtitle}>6. Complex Menu</Text>
-            <Text style={styles.hint}>
-              Title, Subtitles, Destructive Items, Theme
-            </Text>
-            <MenuView
-              title="Advanced Options"
-              themeVariant="dark"
-              accessibilityLabel="Advanced options"
-              menuAccessibilityHint="Opens advanced actions for this item"
-              menuItems={[
-                {
-                  identifier: 'info',
-                  title: 'Information',
-                  subtitle: 'View details about this item',
-                  iosSymbol: asSFSymbol('info.circle'),
-                },
-                {
-                  identifier: 'share',
-                  title: 'Share',
-                  subtitle: 'Share with friends',
-                  iosSymbol: asSFSymbol('square.and.arrow.up'),
-                },
-                {
-                  identifier: 'delete',
-                  title: 'Delete Item',
-                  subtitle: 'This action cannot be undone',
-                  iosSymbol: asSFSymbol('trash'),
-                  destructive: true,
-                  accessibilityLabel: 'Delete item permanently',
-                  accessibilityHint: 'This action cannot be undone',
-                  testID: 'complex-menu-delete',
-                },
-              ]}
-              onMenuSelect={handleMenuSelect}
-            >
-              <View style={[styles.menuButton, { backgroundColor: '#333' }]}>
-                <Text style={[styles.menuButtonText, { color: '#fff' }]}>
-                  🛠️ Advanced Menu (Dark)
-                </Text>
-              </View>
-            </MenuView>
-          </View>
-
-          {/* Example 7: Android Tooltip */}
-          <View style={styles.menuContainer}>
-            <Text style={styles.subtitle}>7. Android Tooltip</Text>
-            <Text style={styles.hint}>
-              Uses native PopupMenu on Android (Dialog default)
-            </Text>
-            <MenuView
-              menuItems={[
-                {
-                  identifier: 'edit',
-                  title: 'Edit',
-                },
-                {
-                  identifier: 'duplicate',
-                  title: 'Duplicate',
-                },
-                {
-                  identifier: 'delete',
-                  title: 'Delete',
-                  destructive: true,
-                },
-              ]}
-              androidDisplayMode={'tooltip'}
-              onMenuSelect={handleMenuSelect}
-            >
-              <View style={styles.menuButton}>
-                <Text style={styles.menuButtonText}>⋮ Tooltip Menu</Text>
-              </View>
-            </MenuView>
           </View>
         </View>
+        <AdvancedMenu />
+        <Text accessibilityRole="header" style={styles.heading}>
+          Single selection
+        </Text>
+        <Preferences />
+        <Text accessibilityRole="header" style={styles.heading}>
+          Message actions
+        </Text>
+        <InteractionExample />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: '#fff',
-  },
-  scrollView: {
-    flex: 1,
+    backgroundColor: '#F3F5FA',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   content: {
-    padding: 16,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 64,
+    maxWidth: 560,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  brand: { flex: 1 },
+  kicker: {
+    color: '#3458DA',
+    fontWeight: '800',
+    letterSpacing: 2.2,
+    fontSize: 12,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '600',
+    fontSize: 48,
+    fontWeight: '800',
+    letterSpacing: -2.2,
+    color: '#141E38',
   },
-  demo: {
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: '#f1f5ff',
+  art: { width: 88, height: 68, marginRight: 6 },
+  back: {
+    position: 'absolute',
+    width: 70,
+    height: 56,
+    backgroundColor: '#AFBFFF',
+    borderRadius: 13,
+    transform: [{ rotate: '-12deg' }],
+  },
+  sheet: {
+    marginLeft: 12,
+    marginTop: 5,
+    width: 76,
+    height: 60,
+    borderRadius: 14,
+    backgroundColor: '#3456DA',
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    gap: 6,
+    transform: [{ rotate: '9deg' }],
+  },
+  line: { flexDirection: 'row', gap: 7, alignItems: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  stroke: { height: 4, flex: 1, borderRadius: 2, backgroundColor: 'white' },
+  heading: {
+    fontSize: 21,
+    fontWeight: '700',
+    letterSpacing: -0.6,
+    color: '#141E38',
+    marginTop: 26,
+    marginBottom: 12,
+  },
+  card: { backgroundColor: 'white', borderRadius: 22, paddingHorizontal: 18 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
+    minHeight: 64,
+    paddingVertical: 10,
   },
-  controls: {
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#DBDFEA' },
+  icon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  symbol: { fontSize: 21, fontWeight: '700' },
+  label: { fontSize: 16, fontWeight: '600', color: '#18213A', flex: 1 },
+  value: { color: '#59667F', fontSize: 16, flexShrink: 1 },
+  chevron: {
+    height: 8,
+    width: 8,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: '#75829A',
+    transform: [{ rotate: '45deg' }],
+    marginBottom: 4,
+    marginRight: 3,
+  },
+  commands: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 18,
   },
-  actionButton: {
-    padding: 14,
-    backgroundColor: '#274cac',
-    borderRadius: 10,
+  caption: { flexGrow: 1, color: '#59667F' },
+  link: {
+    fontSize: 15,
+    fontWeight: '600',
+    paddingVertical: 16,
+    color: '#3456DA',
+  },
+  button: {
+    backgroundColor: '#16213D',
+    borderRadius: 14,
+    padding: 16,
     alignItems: 'center',
   },
-  actionLabel: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  menuContainer: {
-    gap: 12,
-    paddingVertical: 8,
-  },
-  subtitle: {
-    fontSize: 18,
-    fontWeight: '500',
-  },
-  hint: {
-    color: '#6b7280',
-  },
-  row: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  menuButton: {
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#f3f4f6',
-  },
-  menuButtonText: {
-    fontSize: 16,
-  },
-  customButton: {
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#eef2ff',
-  },
-  customButtonText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  disabledButton: {
-    backgroundColor: '#f3f4f6',
-    opacity: 0.6,
-  },
-  disabledText: {
-    color: '#9ca3af',
-  },
+  buttonText: { color: 'white', fontSize: 16, fontWeight: '600' },
+  status: { textAlign: 'center', paddingVertical: 18, color: '#53617C' },
 });
-
-export default App;
