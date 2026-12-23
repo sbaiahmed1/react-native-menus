@@ -15,12 +15,17 @@
 </p>
 
 <p align="center">
-  <img src="ios-image.png" width="38%" alt="iOS menu with Pinned and Unread checked, SF Symbols, and a Labels submenu" />
+  <img src="docs/menu-interactions/ios.gif" width="38%" alt="iOS demo selecting Unread alongside Pinned, then changing the sort order from Date to Name" />
   &nbsp;&nbsp;
-  <img src="android-image.png" width="37%" alt="Android anchored Labels submenu with Work, Personal, disabled Shared, and a nested Priority menu" />
+  <img src="docs/menu-interactions/android.gif" width="37%" alt="Android demo adding Unread, opening the Labels submenu, and selecting Work before tapping Done" />
 </p>
 
-<p align="center"><em>Inbox filters on iOS and Android. <a href="example/src/AdvancedMenu.tsx">View the source</a></em></p>
+<p align="center">
+  <strong>iOS</strong> · Filter and sort &nbsp;&nbsp; | &nbsp;&nbsp; <strong>Android</strong> · Choose nested labels<br />
+  <a href="example/src/AdvancedMenu.tsx">View filter source</a> ·
+  <a href="ios-image.png">iOS screenshot</a> ·
+  <a href="android-image.png">Android screenshot</a>
+</p>
 
 ## Installation
 
