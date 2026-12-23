@@ -380,7 +380,14 @@ using MenuLevels = std::vector<std::vector<size_t>>;
             element = action;
         }
 
-        if (!item.subtitle.empty()) element.subtitle = @(item.subtitle.c_str());
+        if (!item.subtitle.empty()) {
+            NSString *subtitle = @(item.subtitle.c_str());
+            if (@available(iOS 15.0, *)) {
+                element.subtitle = subtitle;
+            } else if ([element isKindOfClass:UIAction.class]) {
+                ((UIAction *)element).discoverabilityTitle = subtitle;
+            }
+        }
         element.accessibilityIdentifier = item.testID.empty() ? identifier : @(item.testID.c_str());
         if (!item.accessibilityLabel.empty()) element.accessibilityLabel = @(item.accessibilityLabel.c_str());
         if (!item.accessibilityHint.empty()) element.accessibilityHint = @(item.accessibilityHint.c_str());
