@@ -145,8 +145,24 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
 
 ```tsx
-const { supportsProgrammaticOpen } = getMenuCapabilities();
-if (supportsProgrammaticOpen) menu.current?.open();
+import { useRef } from 'react';
+import { Button, Text } from 'react-native';
+import { getMenuCapabilities, MenuView, type NativeRef } from 'react-native-menus';
+
+export function Actions() {
+  const menu = useRef<NativeRef>(null);
+  const { supportsProgrammaticOpen } = getMenuCapabilities();
+  return (
+    <>
+      <MenuView ref={menu} menuItems={[{ identifier: 'copy', title: 'Copy' }]}>
+        <Text>Actions</Text>
+      </MenuView>
+      {supportsProgrammaticOpen && (
+        <Button title="Open actions" onPress={() => menu.current?.open()} />
+      )}
+    </>
+  );
+}
 ```
 
 ## API reference

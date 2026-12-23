@@ -10,6 +10,8 @@ describe('menu capabilities', () => {
     ['27.0', true, true],
   ] as const)('checks the iOS %s API boundaries', (version, keep, open) => {
     expect(capabilitiesFor('ios', version)).toMatchObject({
+      supportsHapticFeedback: true,
+      supportsSubmenus: true,
       supportsProgrammaticOpen: open,
       supportsKeepOpenOnSelect: keep,
       supportsElementSize: keep,
@@ -18,6 +20,8 @@ describe('menu capabilities', () => {
   });
   it('distinguishes Android and unsupported platforms', () => {
     expect(capabilitiesFor('android', 24)).toMatchObject({
+      supportsHapticFeedback: true,
+      supportsSubmenus: true,
       supportsProgrammaticOpen: true,
       supportsKeepOpenOnSelect: true,
       supportsMixedState: true,
