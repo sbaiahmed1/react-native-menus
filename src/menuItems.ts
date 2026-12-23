@@ -28,7 +28,8 @@ export function flattenMenuItems(
   selectedIdentifier?: string
 ): NativeMenuItem[] {
   const selected = new Set(
-    selectedIdentifiers ?? (selectedIdentifier ? [selectedIdentifier] : [])
+    selectedIdentifiers ??
+      (selectedIdentifier !== undefined ? [selectedIdentifier] : [])
   );
   const result: NativeMenuItem[] = [];
 

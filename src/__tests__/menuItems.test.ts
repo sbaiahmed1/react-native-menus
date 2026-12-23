@@ -16,6 +16,14 @@ describe('menu items passed to Fabric', () => {
     });
   });
 
+  it('keeps an explicitly selected empty identifier distinct from no selection', () => {
+    const row = { ...copy, identifier: '' };
+    expect(flattenMenuItems([row], undefined, false, '')[0]?.checked).toBe(
+      true
+    );
+    expect(flattenMenuItems([row])[0]?.checked).toBe(false);
+  });
+
   it('resolves explicit leaf states before controlled selection', () => {
     const rows: MenuItem[] = [
       { ...group, state: 'mixed', children: [{ ...copy, state: 'mixed' }] },
