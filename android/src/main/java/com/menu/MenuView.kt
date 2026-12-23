@@ -465,16 +465,20 @@ class MenuView(context: Context) : FrameLayout(context) {
         return true
     }
 
+    private var pendingScrollY = 0
+
     private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
-        val scrollY = if (preserveScroll) host.getChildAt(0)?.scrollY ?: 0 else 0
+        // A second prop transaction can replace a new scroll view before its first layout.
+        pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0
         rowUpdates.clear()
         host.removeAllViews()
-        host.addView(createModalMenuView(scrollY))
+        host.addView(createModalMenuView())
         anchoredMenu?.let { positionPopup(it, host) }
     }
 
     private fun menuDismissed() {
+        pendingScrollY = 0
         path.clear()
         rowUpdates.clear()
         content = null
@@ -765,7 +769,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
     }
     
-    private fun createModalMenuView(initialScrollY: Int): View {
+    private fun createModalMenuView(): View {
         val menuItems = currentItems()
         val title = path.lastOrNull()?.title ?: this.title
         val container = LinearLayout(context).apply {
@@ -825,13 +829,11 @@ class MenuView(context: Context) : FrameLayout(context) {
         val maxScrollHeight = (displayMetrics.heightPixels * 0.9).toInt()
         
         val scrollView = object : ScrollView(context) {
-            private var restoreScroll = initialScrollY > 0
-
             override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
                 super.onLayout(changed, left, top, right, bottom)
-                if (restoreScroll) {
-                    restoreScroll = false
-                    scrollTo(0, initialScrollY)
+                if (pendingScrollY > 0 && this@MenuView.content?.getChildAt(0) === this) {
+                    scrollTo(0, pendingScrollY)
+                    pendingScrollY = 0
                 }
             }
 

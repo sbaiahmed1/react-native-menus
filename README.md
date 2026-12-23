@@ -140,6 +140,8 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 
 `start` and `end` follow the layout direction. iOS and Android can shift anchored menus to fit the screen. Android bottom dialogs ignore `menuAlignment`. UIKit controls title colors on iOS, so use `iosSymbol` with `tintColor` to distinguish actions.
 
+If an open Android system tooltip receives updated items or selection, it switches to custom rows and starts at the top. Android’s system popup does not expose its scroll position. For live updates, set an explicit alignment such as `menuAlignment="start"` to use custom rows from the beginning. Mixed and checked state changes then keep the focused row and scroll position.
+
 ## API reference
 
 ### MenuView
