@@ -13,7 +13,11 @@ export interface MenuItem {
   destructive?: boolean;
   /** Show the item without allowing selection. */
   disabled?: boolean;
-  /** Start a new group before this item. Ignored for the first item. */
+  /**
+   * Start a new group before this item. Ignored for the first item.
+   * Android tooltips show dividers on API 28 and later. Use the default
+   * dialog mode if you need visible dividers on API 24–27.
+   */
   separatorBefore?: boolean;
   // iOS-only: SF Symbol name to show beside the title
   iosSymbol?: string;

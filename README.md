@@ -295,7 +295,7 @@ All standard React Native `ViewProps` are supported, including `testID` and `acc
 | `title` | `string` | Text to display |
 | `subtitle` | `string` | Subtitle text (optional) |
 | `disabled` | `boolean` | Keep this item visible but prevent selection |
-| `separatorBefore` | `boolean` | Start a new group before this item. Ignored on the first item |
+| `separatorBefore` | `boolean` | Start a new group before this item. Ignored on the first item. Android tooltips require API 28+ to show dividers. |
 | `destructive` | `boolean` | Whether the item represents a destructive action (red text) |
 | `iosSymbol` | `string` | SF Symbol name (iOS only) |
 | `accessibilityLabel` | `string` | Replaces the item's announced text (defaults to `title`, then `subtitle`) |
@@ -326,7 +326,8 @@ works on supported platforms. Use `onMenuSelect` to handle actions and
 
 iOS renders groups inline. Android dialogs use a heavier divider between groups.
 Android tooltips use native group dividers on Android 9 (API 28) and later.
-Earlier Android versions show the same tooltip items without group dividers.
+On Android API 24–27, tooltips show all items without dividers. Use the default
+`androidDisplayMode="dialog"` to show group dividers on those versions.
 
 ## Accessibility
 
