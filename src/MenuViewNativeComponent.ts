@@ -29,6 +29,8 @@ export interface NativeMenuItem {
    * dialog mode if you need visible dividers on API 24–27.
    */
   separatorBefore?: boolean;
+  /** Present children as a titled inline section on iOS. */
+  iosDisplayInline?: boolean;
   // iOS-only: SF Symbol name to show beside the title
   iosSymbol?: string;
   /** Name in the iOS app asset catalog. Falls back to iosSymbol. */
@@ -73,6 +75,14 @@ export interface NativeProps extends ViewProps {
   uncheckedColor?: string;
   menuItems?: ReadonlyArray<NativeMenuItem>;
   multiple?: boolean;
+  iosElementSize?: WithDefault<'auto' | 'small' | 'medium' | 'large', 'auto'>;
+  androidMenuWidth?: Int32;
+  androidMenuMaxHeight?: Int32;
+  androidMenuCornerRadius?: Int32;
+  androidMenuElevation?: Int32;
+  menuOffsetX?: Int32;
+  menuOffsetY?: Int32;
+
   /** Preferred trigger alignment on iOS and in Android tooltip mode. */
   menuAlignment?: WithDefault<'auto' | 'start' | 'center' | 'end', 'auto'>;
   selectedIdentifier?: string;

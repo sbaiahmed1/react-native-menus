@@ -60,6 +60,24 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.setMultiple(multiple)
     }
 
+    @ReactProp(name = "androidMenuWidth")
+    fun setAndroidMenuWidth(view: MenuView, value: Int) { view.androidMenuWidth = value }
+
+    @ReactProp(name = "androidMenuMaxHeight")
+    fun setAndroidMenuMaxHeight(view: MenuView, value: Int) { view.androidMenuMaxHeight = value }
+
+    @ReactProp(name = "androidMenuCornerRadius", defaultInt = -1)
+    fun setAndroidMenuCornerRadius(view: MenuView, value: Int) { view.androidMenuCornerRadius = value }
+
+    @ReactProp(name = "androidMenuElevation", defaultInt = -1)
+    fun setAndroidMenuElevation(view: MenuView, value: Int) { view.androidMenuElevation = value }
+
+    @ReactProp(name = "menuOffsetX")
+    fun setMenuOffsetX(view: MenuView, value: Int) { view.menuOffsetX = value }
+
+    @ReactProp(name = "menuOffsetY")
+    fun setMenuOffsetY(view: MenuView, value: Int) { view.menuOffsetY = value }
+
     @ReactProp(name = "menuAlignment")
     fun setMenuAlignment(view: MenuView, alignment: String?) {
         view.menuAlignment = alignment ?: "auto"

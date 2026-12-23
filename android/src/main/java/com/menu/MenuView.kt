@@ -34,6 +34,14 @@ class MenuView(context: Context) : FrameLayout(context) {
     private var flatItems: List<MenuEntry> = emptyList()
     private var checkedItems = emptySet<String>()
     private var multiple = false
+    var androidMenuWidth = 0
+    var androidMenuMaxHeight = 0
+    var androidMenuCornerRadius = -1
+    var androidMenuElevation = -1
+    var menuOffsetX = 0
+    var menuOffsetY = 0
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
     var menuAlignment = "auto"
     private val path = mutableListOf<MenuEntry>()
     private val indicators = mutableMapOf<String, CompoundButton>()
@@ -492,12 +500,22 @@ class MenuView(context: Context) : FrameLayout(context) {
         // for persistent actions, nested levels, and custom checked indicators.
         val tooltip = androidDisplayMode == "tooltip"
         if (tooltip && !multiple && menuAlignment == "auto" &&
-            menuItems.none { it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
+            androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
+            androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
+            menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
             showTooltipMenu()
             return
         }
 
-        val host = FrameLayout(context)
+        val host = object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val cap = if (androidMenuMaxHeight > 0) dp(androidMenuMaxHeight.coerceAtLeast(96)) else Int.MAX_VALUE
+                val limit = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
+                    cap else minOf(cap, MeasureSpec.getSize(heightMeasureSpec))
+                super.onMeasure(widthMeasureSpec, if (limit == Int.MAX_VALUE) heightMeasureSpec
+                    else MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+            }
+        }
         content = host
         refreshLevel()
         if (tooltip) showAnchoredMenu(host) else showDialogMenu(host)
@@ -505,14 +523,14 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun showAnchoredMenu(host: FrameLayout) {
         val metrics = resources.displayMetrics
-        val popupWidth = minOf((280 * metrics.density).toInt(), metrics.widthPixels)
+        val popupWidth = minOf(dp(if (androidMenuWidth > 0) androidMenuWidth.coerceAtLeast(160) else 280), metrics.widthPixels)
         val popup = PopupWindow(host, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true)
         anchoredMenu = popup
         popup.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
             setColor(getBackgroundColor())
-            cornerRadius = 24f
+            cornerRadius = this@MenuView.radius
         })
-        popup.elevation = 8 * metrics.density
+        popup.elevation = if (androidMenuElevation < 0) 8 * metrics.density else dp(androidMenuElevation).toFloat()
         popup.isOutsideTouchable = true
         popup.setOnDismissListener {
             anchoredMenu = null
@@ -524,7 +542,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             "end" -> if (rtl) 0 else width - popupWidth
             else -> if (rtl) width - popupWidth else 0
         }
-        popup.showAsDropDown(this, offset, 0, Gravity.LEFT)
+        popup.showAsDropDown(this, offset + dp(menuOffsetX), dp(menuOffsetY), Gravity.LEFT)
         sendMenuEvent("onMenuOpen")
     }
 
@@ -626,10 +644,10 @@ class MenuView(context: Context) : FrameLayout(context) {
                 // Add horizontal margins using layout params
                 val displayMetrics = context.resources.displayMetrics
                 val screenWidth = displayMetrics.widthPixels
-                val screenHeight = displayMetrics.heightPixels
                 val marginPixels = (12 * displayMetrics.density).toInt()
-                val dialogWidth = screenWidth - (marginPixels * 2)
-                val maxDialogHeight = (screenHeight * 0.7).toInt() // Maximum 70% of screen height
+                val available = screenWidth - (marginPixels * 2)
+                val dialogWidth = if (androidMenuWidth > 0) minOf(available, dp(androidMenuWidth.coerceAtLeast(160))) else available
+                if (androidMenuElevation >= 0) window.setElevation(dp(androidMenuElevation).toFloat())
                 
                 window.setLayout(
                     dialogWidth,
@@ -710,7 +728,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             // Set background with rounded corners - based on theme
             val drawable = android.graphics.drawable.GradientDrawable().apply {
                 setColor(getBackgroundColor())
-                cornerRadius = 24f
+                cornerRadius = this@MenuView.radius
             }
             background = drawable
         }
@@ -758,20 +776,9 @@ class MenuView(context: Context) : FrameLayout(context) {
         
         val scrollView = object : ScrollView(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                // Measure child first to get actual content height
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-                
-                val contentHeight = measuredHeight
-                
-                // If content fits within max height, use content height (wrap_content behavior)
-                // Otherwise, limit to max height and enable scrolling
-                if (contentHeight <= maxScrollHeight) {
-                    // Content fits - use actual content height
-                    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(contentHeight, MeasureSpec.EXACTLY))
-                } else {
-                    // Content overflows - limit to max height and scroll
-                    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxScrollHeight, MeasureSpec.EXACTLY))
-                }
+                val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
+                    maxScrollHeight else minOf(maxScrollHeight, MeasureSpec.getSize(heightMeasureSpec))
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST))
             }
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
