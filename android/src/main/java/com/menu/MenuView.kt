@@ -13,7 +13,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.CompoundButton
 import android.widget.PopupWindow
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -34,19 +33,25 @@ class MenuView(context: Context) : FrameLayout(context) {
     private var flatItems: List<MenuEntry> = emptyList()
     private var checkedItems = emptySet<String>()
     private var multiple = false
-    var androidMenuWidth = 0
-    var androidMenuMaxHeight = 0
-    var androidMenuCornerRadius = -1
-    var androidMenuElevation = -1
-    var menuOffsetX = 0
-    var menuOffsetY = 0
+    private var presentationDirty = false
+    private fun <T> presentationProp(initial: T) = kotlin.properties.Delegates.observable(initial) { _, old, new ->
+        if (old != new) presentationDirty = true
+    }
+
+    var androidMenuWidth by presentationProp(0)
+    var androidMenuMaxHeight by presentationProp(0)
+    var androidMenuCornerRadius by presentationProp(-1)
+    var androidMenuElevation by presentationProp(-1)
+    var menuOffsetX by presentationProp(0)
+    var menuOffsetY by presentationProp(0)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
     var selectionHaptic = false
     var openHaptic = false
-    var menuAlignment = "auto"
+    var menuAlignment by presentationProp("auto")
     private val path = mutableListOf<MenuEntry>()
-    private val indicators = mutableMapOf<String, CompoundButton>()
+    private var mixedItems = emptySet<String>()
+    private val rowUpdates = mutableListOf<() -> Unit>()
     private var content: FrameLayout? = null
     private var anchoredMenu: PopupWindow? = null
     private var selectedItemIdentifier: String? = null
@@ -410,17 +415,26 @@ class MenuView(context: Context) : FrameLayout(context) {
         val flat = mutableListOf<MenuEntry>()
         val roots = mutableListOf<MenuEntry>()
         val checked = mutableSetOf<String>()
+        val mixed = mutableSetOf<String>()
         for (i in 0 until (items?.size() ?: 0)) {
             val raw = items?.getMap(i) ?: continue
             val entry = MenuEntry(raw)
             val parent = if (raw.hasKey("parent")) raw.getInt("parent") else 0
             (flat.getOrNull(parent - 1)?.children ?: roots).add(entry)
-            if (raw.flag("checked")) checked.add(entry.identifier)
+            if (raw.flag("mixed")) mixed.add(entry.identifier)
+            else if (raw.flag("checked")) checked.add(entry.identifier)
             flat.add(entry)
         }
 
+        val itemsChanged = menuItems != roots
+        if (currentPopup != null && roots.isNotEmpty() && (itemsChanged || checkedItems != checked || mixedItems != mixed)) {
+            // The system popup snapshots rows on open and cannot display a mixed indicator.
+            // Hand it off once at the end of this prop transaction.
+            presentationDirty = true
+        }
+        mixedItems = mixed
         checkedItems = checked
-        if (menuItems != roots) {
+        if (itemsChanged) {
             menuItems = roots
             flatItems = flat
             // Preserve a valid submenu path when the app replaces its items.
@@ -430,7 +444,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 val next = currentItems().find { it.identifier == id && !it.disabled && it.children.isNotEmpty() } ?: break
                 path.add(next)
             }
-            if (roots.isEmpty()) close() else refreshLevel()
+            if (roots.isEmpty()) close() else refreshLevel(preserveScroll = path.size == previous.size)
         } else {
             // Updating checkmarks in place keeps scroll position and accessibility focus.
             updateChecks()
@@ -443,7 +457,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun isSelected(id: String) = id in checkedItems
 
     private fun updateChecks() {
-        indicators.forEach { (id, button) -> button.isChecked = isSelected(id) }
+        rowUpdates.forEach { it() }
     }
 
     private fun navigateBack(): Boolean {
@@ -453,17 +467,22 @@ class MenuView(context: Context) : FrameLayout(context) {
         return true
     }
 
-    private fun refreshLevel() {
+    private var pendingScrollY = 0
+
+    private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
-        indicators.clear()
+        // A second prop transaction can replace a new scroll view before its first layout.
+        pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0
+        rowUpdates.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
-        anchoredMenu?.update()
+        anchoredMenu?.let { positionPopup(it, host) }
     }
 
     private fun menuDismissed() {
+        pendingScrollY = 0
         path.clear()
-        indicators.clear()
+        rowUpdates.clear()
         content = null
         sendMenuEvent("onMenuClose")
         returnAccessibilityFocusToTrigger()
@@ -504,11 +523,16 @@ class MenuView(context: Context) : FrameLayout(context) {
         if (tooltip && !multiple && menuAlignment == "auto" &&
             androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
             androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
-            menuItems.none { it.mixed || !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
+            mixedItems.isEmpty() && menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
             showTooltipMenu()
             return
         }
 
+        showCustomMenu(tooltip)
+        menuOpened()
+    }
+
+    private fun showCustomMenu(tooltip: Boolean) {
         val host = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val cap = if (androidMenuMaxHeight > 0) dp(androidMenuMaxHeight.coerceAtLeast(96)) else Int.MAX_VALUE
@@ -524,28 +548,75 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private fun showAnchoredMenu(host: FrameLayout) {
-        val metrics = resources.displayMetrics
-        val popupWidth = minOf(dp(if (androidMenuWidth > 0) androidMenuWidth.coerceAtLeast(160) else 280), metrics.widthPixels)
-        val popup = PopupWindow(host, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        val popup = PopupWindow(host, 0, ViewGroup.LayoutParams.WRAP_CONTENT, true)
         anchoredMenu = popup
         popup.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
             setColor(getBackgroundColor())
             cornerRadius = this@MenuView.radius
         })
-        popup.elevation = if (androidMenuElevation < 0) 8 * metrics.density else dp(androidMenuElevation).toFloat()
         popup.isOutsideTouchable = true
         popup.setOnDismissListener {
             anchoredMenu = null
             menuDismissed()
         }
+        positionPopup(popup, host)
+    }
+
+    private fun positionPopup(popup: PopupWindow, host: FrameLayout) {
+        val popupWidth = minOf(dp(if (androidMenuWidth > 0) androidMenuWidth.coerceAtLeast(160) else 280),
+            resources.displayMetrics.widthPixels)
+        val popupElevation = dp(if (androidMenuElevation < 0) 8 else androidMenuElevation).toFloat()
+        popup.elevation = popupElevation
+        (popup.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = radius
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
         val offset = when (menuAlignment) {
             "center" -> (width - popupWidth) / 2
             "end" -> if (rtl) 0 else width - popupWidth
             else -> if (rtl) width - popupWidth else 0
         }
-        popup.showAsDropDown(this, offset + dp(menuOffsetX), dp(menuOffsetY), Gravity.LEFT)
-        menuOpened()
+        val x = offset + dp(menuOffsetX)
+        val y = dp(menuOffsetY)
+        val available = popup.getMaxAvailableHeight(this, y).coerceAtLeast(1)
+        host.measure(
+            MeasureSpec.makeMeasureSpec(popupWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST)
+        )
+        if (popup.isShowing) {
+            (host.parent as? View)?.elevation = popupElevation
+            popup.update(this, x, y, popupWidth, host.measuredHeight)
+        } else {
+            popup.width = popupWidth
+            popup.height = host.measuredHeight
+            popup.showAsDropDown(this, x, y, Gravity.LEFT)
+        }
+    }
+
+    private var defaultDialogElevation = 0f
+
+    private fun sizeDialog(window: android.view.Window) {
+        val available = (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(1)
+        val width = if (androidMenuWidth > 0) minOf(available, dp(androidMenuWidth.coerceAtLeast(160))) else available
+        window.setElevation(if (androidMenuElevation < 0) defaultDialogElevation else dp(androidMenuElevation).toFloat())
+        window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
+    // Apply the whole React prop transaction once without rebuilding the current level.
+    fun applyPresentationChanges() {
+        if (!presentationDirty) return
+        presentationDirty = false
+        currentPopup?.let { systemPopup ->
+            // PopupMenu has no positioning API. Switch surfaces without firing a close/open pair.
+            systemPopup.setOnDismissListener(null)
+            currentPopup = null
+            systemPopup.dismiss()
+            showCustomMenu(tooltip = true)
+            return
+        }
+        val host = content ?: return
+        (host.getChildAt(0)?.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = radius
+        host.requestLayout()
+        anchoredMenu?.let { positionPopup(it, host) }
+        currentDialog?.window?.let { sizeDialog(it) }
     }
 
     private fun showTooltipMenu() {
@@ -643,25 +714,9 @@ class MenuView(context: Context) : FrameLayout(context) {
                 window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 window.setGravity(Gravity.BOTTOM)
                 
-                // Add horizontal margins using layout params
-                val displayMetrics = context.resources.displayMetrics
-                val screenWidth = displayMetrics.widthPixels
-                val marginPixels = (12 * displayMetrics.density).toInt()
-                val available = screenWidth - (marginPixels * 2)
-                val dialogWidth = if (androidMenuWidth > 0) minOf(available, dp(androidMenuWidth.coerceAtLeast(160))) else available
-                if (androidMenuElevation >= 0) window.setElevation(dp(androidMenuElevation).toFloat())
-                
-                window.setLayout(
-                    dialogWidth,
-                    WindowManager.LayoutParams.WRAP_CONTENT
-                )
-                
-                // Set maximum height constraint
-                window.attributes = window.attributes.apply {
-                    height = WindowManager.LayoutParams.WRAP_CONTENT
-                    // This will be handled by the ScrollView's maxHeight
-                }
-                
+                defaultDialogElevation = window.decorView.elevation
+                sizeDialog(window)
+
                 // Add slide up animation, unless the user asked for reduced motion
                 if (!isReduceMotionEnabled()) {
                     window.attributes?.windowAnimations = android.R.style.Animation_Dialog
@@ -683,7 +738,6 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
 
         currentDialog?.show()
-        menuOpened()
 
         // Move screen-reader focus into the menu once it is on screen.
         dialogView.post {
@@ -777,6 +831,14 @@ class MenuView(context: Context) : FrameLayout(context) {
         val maxScrollHeight = (displayMetrics.heightPixels * 0.9).toInt()
         
         val scrollView = object : ScrollView(context) {
+            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                super.onLayout(changed, left, top, right, bottom)
+                if (pendingScrollY > 0 && this@MenuView.content?.getChildAt(0) === this) {
+                    scrollTo(0, pendingScrollY)
+                    pendingScrollY = 0
+                }
+            }
+
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
                     maxScrollHeight else minOf(maxScrollHeight, MeasureSpec.getSize(heightMeasureSpec))
@@ -804,7 +866,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         menuItems.forEachIndexed { index, item ->
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
-            val indicator = if (multiple || item.mixed) CheckBox(context) else RadioButton(context)
+            val indicator = if (multiple) CheckBox(context) else RadioButton(context)
             indicator.apply {
                 isEnabled = enabled
                 isChecked = isSelected(item.identifier)
@@ -871,10 +933,6 @@ class MenuView(context: Context) : FrameLayout(context) {
                         append(", ")
                         append(itemSubtitle)
                     }
-                    if (item.mixed && android.os.Build.VERSION.SDK_INT < 30) {
-                        append(", ")
-                        append(context.getString(R.string.react_native_menus_mixed))
-                    }
                     if (destructive) {
                         append(", ")
                         append(DESTRUCTIVE_ANNOUNCEMENT)
@@ -885,13 +943,16 @@ class MenuView(context: Context) : FrameLayout(context) {
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                         super.onInitializeAccessibilityNodeInfo(host, info)
-                        info.className = if (submenu) Button::class.java.name else indicator.javaClass.name
-                        if (item.mixed && android.os.Build.VERSION.SDK_INT >= 30) {
-                            info.stateDescription = context.getString(R.string.react_native_menus_mixed)
+                        val mixed = item.identifier in mixedItems
+                        val legacyMixed = mixed && android.os.Build.VERSION.SDK_INT < 30
+                        info.className = when {
+                            submenu || legacyMixed -> Button::class.java.name
+                            mixed -> CheckBox::class.java.name
+                            else -> indicator.javaClass.name
                         }
-                        info.isCheckable = !submenu
-                        info.isChecked = !submenu && indicator.isChecked
-                        info.isSelected = !submenu && indicator.isChecked
+                        info.isCheckable = !submenu && !legacyMixed
+                        info.isChecked = !submenu && !mixed && indicator.isChecked
+                        info.isSelected = info.isChecked
                         // Surface the test id the way React Native does for `testID`
                         // (ReactAccessibilityDelegate sets viewIdResourceName), so black-box
                         // E2E tools see it as resource-id instead of it polluting
@@ -978,22 +1039,37 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setTextColor(item.tintColor ?: getTextColor())
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
-            } else if (item.mixed) {
-                itemContainer.addView(TextView(context).apply {
-                    text = "−"
-                    textSize = 20f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(item.tintColor ?: Color.parseColor(checkedColor))
-                        cornerRadius = dp(3).toFloat()
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { setMargins(dp(6),0,dp(6),0) }
-                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                })
             } else {
-                indicators[item.identifier] = indicator
                 itemContainer.addView(indicator)
+                val standardMark = indicator.buttonDrawable
+                val standardTint = indicator.buttonTintList
+                val label = itemContainer.contentDescription
+                var showingMixed = false
+                // Keep the focusable row attached when a controlled selection changes.
+                val update: () -> Unit = {
+                    indicator.isChecked = isSelected(item.identifier)
+                    val mixed = item.identifier in mixedItems
+                    if (mixed != showingMixed) {
+                        showingMixed = mixed
+                        val partial = context.getString(R.string.react_native_menus_mixed)
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            itemContainer.stateDescription = if (mixed) partial else null
+                        } else {
+                            itemContainer.contentDescription = if (mixed) "$label, $partial" else label
+                        }
+                        if (mixed) {
+                            indicator.setButtonDrawable(R.drawable.react_native_menus_mixed)
+                            indicator.buttonTintList = android.content.res.ColorStateList.valueOf(
+                                item.tintColor ?: Color.parseColor(checkedColor)
+                            )
+                        } else {
+                            indicator.buttonDrawable = standardMark
+                            indicator.buttonTintList = standardTint
+                        }
+                    }
+                }
+                rowUpdates.add(update)
+                update()
             }
 
             radioGroup.addView(itemContainer)
@@ -1014,8 +1090,8 @@ class MenuView(context: Context) : FrameLayout(context) {
             }
         }
         
-        scrollView.addView(radioGroup)
-        container.addView(scrollView)
+        // Scroll the heading with the actions so a tall title cannot consume the viewport.
+        container.addView(radioGroup)
         
         // Add some bottom padding for better visual spacing
         val bottomSpacer = View(context).apply {
@@ -1026,7 +1102,10 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
         container.addView(bottomSpacer)
         
-        return container
+        scrollView.background = container.background
+        container.background = null
+        scrollView.addView(container)
+        return scrollView
     }
 
     private fun menuOpened() {

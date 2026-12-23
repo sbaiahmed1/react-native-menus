@@ -6,12 +6,16 @@ const group = { identifier: 'edit', title: 'Edit', children: [copy, paste] };
 
 describe('menu items passed to Fabric', () => {
   it('clears single selection when controlled multi-selection is empty', () => {
-    expect(selectionProps('copy')).toEqual({
+    expect(
+      selectionProps(flattenMenuItems([copy], undefined, false, 'copy'), false)
+    ).toEqual({
       multiple: false,
       hasSelectedIdentifier: true,
       selectedIdentifier: 'copy',
     });
-    expect(selectionProps('copy', [])).toStrictEqual({
+    expect(
+      selectionProps(flattenMenuItems([copy], [], false, 'copy'), true)
+    ).toStrictEqual({
       multiple: true,
       hasSelectedIdentifier: false,
       selectedIdentifier: undefined,
@@ -19,13 +23,36 @@ describe('menu items passed to Fabric', () => {
   });
 
   it('keeps an explicitly selected empty identifier distinct from no selection', () => {
-    expect(selectionProps('').hasSelectedIdentifier).toBe(true);
-    expect(selectionProps().hasSelectedIdentifier).toBe(false);
     const row = { ...copy, identifier: '' };
+    expect(
+      selectionProps(flattenMenuItems([row], undefined, false, ''), false)
+        .hasSelectedIdentifier
+    ).toBe(true);
+    expect(
+      selectionProps(flattenMenuItems([row]), false).hasSelectedIdentifier
+    ).toBe(false);
     expect(flattenMenuItems([row], undefined, false, '')[0]?.checked).toBe(
       true
     );
     expect(flattenMenuItems([row])[0]?.checked).toBe(false);
+  });
+
+  it('derives the trigger label only from a sole checked leaf after overrides', () => {
+    const rows: MenuItem[] = [
+      { ...group, children: [{ ...copy, state: 'on' }] },
+      { ...paste, state: 'off' },
+    ];
+    expect(
+      selectionProps(flattenMenuItems(rows), false).selectedIdentifier
+    ).toBe('copy');
+    expect(
+      selectionProps(flattenMenuItems(rows, undefined, false, 'paste'), false)
+        .selectedIdentifier
+    ).toBe('copy');
+    const many = flattenMenuItems([copy, paste], ['copy', 'paste']);
+    expect(selectionProps(many, true).hasSelectedIdentifier).toBe(false);
+    const mixed = flattenMenuItems([{ ...copy, state: 'mixed' }]);
+    expect(selectionProps(mixed, false).hasSelectedIdentifier).toBe(false);
   });
 
   it('resolves explicit leaf states before controlled selection', () => {
