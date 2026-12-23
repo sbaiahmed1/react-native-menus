@@ -1,0 +1,26 @@
+import { Platform } from 'react-native';
+
+/** Feature availability by OS, independent of user settings or hardware. */
+export function capabilitiesFor(os: string, version: string | number) {
+  const ios = os === 'ios';
+  const android = os === 'android';
+  const supported = ios || android;
+  const [major = 0, minor = 0] = String(version).split('.').map(Number);
+  return {
+    supportsProgrammaticOpen:
+      android || (ios && (major > 17 || (major === 17 && minor >= 4))),
+    supportsKeepOpenOnSelect: android || (ios && major >= 16),
+    supportsSubmenus: supported,
+    supportsMixedState: supported,
+    supportsCustomIcons: supported,
+    supportsInlineSections: ios,
+    supportsElementSize: ios && major >= 16,
+    supportsHapticFeedback: supported,
+  } as const;
+}
+
+export type MenuCapabilities = ReturnType<typeof capabilitiesFor>;
+
+export function getMenuCapabilities(): MenuCapabilities {
+  return capabilitiesFor(Platform.OS, Platform.Version);
+}

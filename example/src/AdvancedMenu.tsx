@@ -7,7 +7,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MenuView, type MenuItem } from 'react-native-menus';
+import {
+  getMenuCapabilities,
+  MenuView,
+  type MenuItem,
+} from 'react-native-menus';
+
+const capabilities = getMenuCapabilities();
 
 const filters: readonly MenuItem[] = [
   {
@@ -107,7 +113,9 @@ export default function AdvancedMenu() {
         Inbox filters
       </Text>
       <Text style={styles.description}>
-        Choose multiple filters or explore Labels.
+        {capabilities.supportsKeepOpenOnSelect
+          ? 'Select several filters, then tap Done.'
+          : 'Reopen to choose another filter.'}
       </Text>
       <Text style={styles.caption}>Menu alignment</Text>
       <View style={styles.controls}>
@@ -150,6 +158,8 @@ export default function AdvancedMenu() {
         menuItems={partial ? partialFilters : filters}
         selectedIdentifiers={selected}
         keepOpenOnSelect
+        hapticFeedback="selection"
+        hapticOnOpen
         onMenuOpen={() => setVisible(true)}
         onMenuClose={() => setVisible(false)}
         onMenuSelect={({ nativeEvent: { identifier } }) => {

@@ -46,6 +46,8 @@ class MenuView(context: Context) : FrameLayout(context) {
     var menuOffsetY by presentationProp(0)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
+    var selectionHaptic = false
+    var openHaptic = false
     var menuAlignment by presentationProp("auto")
     private val path = mutableListOf<MenuEntry>()
     private var mixedItems = emptySet<String>()
@@ -527,7 +529,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
 
         showCustomMenu(tooltip)
-        sendMenuEvent("onMenuOpen")
+        menuOpened()
     }
 
     private fun showCustomMenu(tooltip: Boolean) {
@@ -691,7 +693,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
         
         popup.show()
-        sendMenuEvent("onMenuOpen")
+        menuOpened()
     }
 
     private fun showDialogMenu(dialogView: View) {
@@ -1106,8 +1108,13 @@ class MenuView(context: Context) : FrameLayout(context) {
         return scrollView
     }
 
+    private fun menuOpened() {
+        if (openHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        sendMenuEvent("onMenuOpen")
+    }
+
     private fun selectMenuItem(identifier: String, title: String) {
-        // No longer store selectedIdentifier internally - it's controlled by props
+        if (selectionHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         sendMenuSelection(identifier, title)
     }
 

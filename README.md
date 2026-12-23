@@ -142,6 +142,31 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 
 If an open Android system tooltip receives updated items or selection, it switches to custom rows and starts at the top. Android’s system popup does not expose its scroll position. For live updates, set an explicit alignment such as `menuAlignment="start"` to use custom rows from the beginning. Mixed and checked state changes then keep the focused row and scroll position.
 
+## Platform capabilities
+
+Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
+
+```tsx
+import { useRef } from 'react';
+import { Button, Text } from 'react-native';
+import { getMenuCapabilities, MenuView, type NativeRef } from 'react-native-menus';
+
+export function Actions() {
+  const menu = useRef<NativeRef>(null);
+  const { supportsProgrammaticOpen } = getMenuCapabilities();
+  return (
+    <>
+      <MenuView ref={menu} menuItems={[{ identifier: 'copy', title: 'Copy' }]}>
+        <Text>Actions</Text>
+      </MenuView>
+      {supportsProgrammaticOpen && (
+        <Button title="Open actions" onPress={() => menu.current?.open()} />
+      )}
+    </>
+  );
+}
+```
+
 ## API reference
 
 ### MenuView
@@ -153,6 +178,8 @@ If an open Android system tooltip receives updated items or selection, it switch
 | `selectedIdentifier` | String ID of the checked item. |
 | `selectedIdentifiers` | Readonly array of checked IDs. Takes precedence over `selectedIdentifier`, even when empty. |
 | `keepOpenOnSelect` | Keep the menu open after a selection. Defaults to `false`. |
+| `hapticFeedback` | `none` (default) or `selection` for extra feedback on leaf actions. |
+| `hapticOnOpen` | Add feedback once on presentation, independent of selection. Defaults to `false`. Platform gestures may already provide their own feedback. |
 | `activationMode` | `press` (default) or `longPress`. |
 | `disabled` | Block touch and programmatic opening. Defaults to `false`. |
 | `title` | Optional menu heading. |
