@@ -176,9 +176,12 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 | `disabled` | Show the item but prevent selection. |
 | `destructive` | Mark an action such as Delete as destructive. |
 | `separatorBefore` | Start a new group. Ignored on the first item. |
+| `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
+| `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
+| `iconSize` | Requested icon size in points or dp (12–48). UIKit may adjust the final size. |
 | `iosSymbol` | SF Symbol name. The package also exports `SFSymbol`, `asSFSymbol`, `CommonSFSymbols`, and `isLikelySFSymbol`. |
 | `color` | Android title color and fallback iOS symbol tint in `#RRGGBB`. |
-| `tintColor` | iOS symbol or Android checked indicator tint in `#RRGGBB`. |
+| `tintColor` | Icon and Android checked indicator tint in `#RRGGBB`. |
 | `accessibilityLabel` / `accessibilityHint` | Override the spoken item text or add guidance. |
 | `testID` | Override the default test handle, which uses `identifier`. |
 

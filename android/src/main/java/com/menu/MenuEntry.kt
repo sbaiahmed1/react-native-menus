@@ -6,6 +6,8 @@ import com.facebook.react.bridge.ReadableMap
 internal data class MenuEntry(
     val identifier: String,
     val title: String,
+    val androidIcon: String?,
+    val iconSize: Int,
     val subtitle: String?,
     val disabled: Boolean,
     val destructive: Boolean,
@@ -21,6 +23,9 @@ internal data class MenuEntry(
     constructor(item: ReadableMap) : this(
         identifier = item.getString("identifier").orEmpty(),
         title = item.getString("title").orEmpty(),
+        androidIcon = item.getString("androidIcon")?.takeIf { it.isNotBlank() },
+        iconSize = if (item.hasKey("iconSize") && item.getInt("iconSize") > 0)
+            item.getInt("iconSize").coerceIn(12, 48) else 22,
         subtitle = item.getString("subtitle"),
         disabled = item.flag("disabled"),
         destructive = item.flag("destructive"),

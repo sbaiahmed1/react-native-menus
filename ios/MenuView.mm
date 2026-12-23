@@ -15,7 +15,7 @@ using namespace facebook::react;
 // Codegen only provides operator== when RN_SERIALIZABLE_STATE is enabled.
 static auto menuFields(const MenuViewMenuItemsStruct &item)
 {
-    return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol,
+    return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol, item.iosImage, item.iconSize,
                     item.checked, item.keepOpenOnSelect, item.destructive, item.disabled,
                     item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
                     item.accessibilityHint, item.testID);
@@ -353,7 +353,19 @@ using MenuLevels = std::vector<std::vector<size_t>>;
         }
         NSString *identifier = @(item.identifier.c_str());
         NSString *title = @(item.title.c_str());
-        UIImage *image = item.iosSymbol.empty() ? nil : [UIImage systemImageNamed:@(item.iosSymbol.c_str())];
+        UIImage *image = item.iosImage.empty() ? nil : [UIImage imageNamed:@(item.iosImage.c_str())];
+        CGFloat size = item.iconSize > 0 ? MIN(48, MAX(12, item.iconSize)) : 0;
+        if (image && size && image.size.width > 0 && image.size.height > 0) {
+            CGFloat scale = size / MAX(image.size.width, image.size.height);
+            CGSize bounds = CGSizeMake(image.size.width * scale, image.size.height * scale);
+            UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:bounds];
+            image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                [image drawInRect:(CGRect){CGPointZero, bounds}];
+            }];
+        } else if (!image && !item.iosSymbol.empty()) {
+            UIImageSymbolConfiguration *config = size ? [UIImageSymbolConfiguration configurationWithPointSize:size] : nil;
+            image = [UIImage systemImageNamed:@(item.iosSymbol.c_str()) withConfiguration:config];
+        }
         const auto &tint = item.tintColor.empty() ? item.color : item.tintColor;
         UIColor *color = [self hexStringToColor:@(tint.c_str())];
         if (color) image = [image imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];

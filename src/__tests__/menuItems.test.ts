@@ -75,6 +75,9 @@ describe('menu items passed to Fabric', () => {
       color: '#004477',
       tintColor: '#112233',
       separatorBefore: true,
+      iosImage: 'Copy',
+      androidIcon: 'ic_copy',
+      iconSize: 18,
       testID: 'copy-button',
       accessibilityLabel: 'Copy text',
     });

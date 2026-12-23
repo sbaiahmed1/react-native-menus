@@ -492,7 +492,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         // for persistent actions, nested levels, and custom checked indicators.
         val tooltip = androidDisplayMode == "tooltip"
         if (tooltip && !multiple && menuAlignment == "auto" &&
-            menuItems.none { it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null }) {
+            menuItems.none { it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
             showTooltipMenu()
             return
         }
@@ -893,6 +893,26 @@ class MenuView(context: Context) : FrameLayout(context) {
                                 )
                             )
                         }
+                    }
+                }
+            }
+
+            item.androidIcon?.let { name ->
+                val system = name.startsWith("android:")
+                val resName = name.removePrefix("android:")
+                val pkg = if (system) "android" else context.packageName
+                if (resName.matches(Regex("[a-zA-Z0-9_]+"))) {
+                    val id = resources.getIdentifier(resName, "drawable", pkg)
+                    if (id != 0) {
+                        val pixels = (item.iconSize * displayMetrics.density).toInt()
+                        itemContainer.addView(android.widget.ImageView(context).apply {
+                            layoutParams = LinearLayout.LayoutParams(pixels, pixels).apply {
+                                marginEnd = (12 * displayMetrics.density).toInt()
+                            }
+                            setImageResource(id)
+                            item.tintColor?.let { setColorFilter(it) }
+                            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                        })
                     }
                 }
             }
