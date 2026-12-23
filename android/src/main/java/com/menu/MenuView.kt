@@ -13,7 +13,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.CompoundButton
 import android.widget.PopupWindow
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -49,7 +48,8 @@ class MenuView(context: Context) : FrameLayout(context) {
     private val radius get() = if (androidMenuCornerRadius < 0) 24f else dp(androidMenuCornerRadius).toFloat()
     var menuAlignment by presentationProp("auto")
     private val path = mutableListOf<MenuEntry>()
-    private val indicators = mutableMapOf<String, CompoundButton>()
+    private var mixedItems = emptySet<String>()
+    private val rowUpdates = mutableListOf<() -> Unit>()
     private var content: FrameLayout? = null
     private var anchoredMenu: PopupWindow? = null
     private var selectedItemIdentifier: String? = null
@@ -413,21 +413,24 @@ class MenuView(context: Context) : FrameLayout(context) {
         val flat = mutableListOf<MenuEntry>()
         val roots = mutableListOf<MenuEntry>()
         val checked = mutableSetOf<String>()
+        val mixed = mutableSetOf<String>()
         for (i in 0 until (items?.size() ?: 0)) {
             val raw = items?.getMap(i) ?: continue
             val entry = MenuEntry(raw)
             val parent = if (raw.hasKey("parent")) raw.getInt("parent") else 0
             (flat.getOrNull(parent - 1)?.children ?: roots).add(entry)
-            if (raw.flag("checked")) checked.add(entry.identifier)
+            if (raw.flag("mixed")) mixed.add(entry.identifier)
+            else if (raw.flag("checked")) checked.add(entry.identifier)
             flat.add(entry)
         }
 
         val itemsChanged = menuItems != roots
-        if (currentPopup != null && roots.isNotEmpty() && (itemsChanged || checkedItems != checked)) {
+        if (currentPopup != null && roots.isNotEmpty() && (itemsChanged || checkedItems != checked || mixedItems != mixed)) {
             // The system popup snapshots rows on open and cannot display a mixed indicator.
             // Hand it off once at the end of this prop transaction.
             presentationDirty = true
         }
+        mixedItems = mixed
         checkedItems = checked
         if (itemsChanged) {
             menuItems = roots
@@ -452,7 +455,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun isSelected(id: String) = id in checkedItems
 
     private fun updateChecks() {
-        indicators.forEach { (id, button) -> button.isChecked = isSelected(id) }
+        rowUpdates.forEach { it() }
     }
 
     private fun navigateBack(): Boolean {
@@ -465,7 +468,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
         val scrollY = if (preserveScroll) host.getChildAt(0)?.scrollY ?: 0 else 0
-        indicators.clear()
+        rowUpdates.clear()
         host.removeAllViews()
         host.addView(createModalMenuView(scrollY))
         anchoredMenu?.let { positionPopup(it, host) }
@@ -473,7 +476,7 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun menuDismissed() {
         path.clear()
-        indicators.clear()
+        rowUpdates.clear()
         content = null
         sendMenuEvent("onMenuClose")
         returnAccessibilityFocusToTrigger()
@@ -514,7 +517,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         if (tooltip && !multiple && menuAlignment == "auto" &&
             androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
             androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
-            menuItems.none { it.mixed || !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
+            mixedItems.isEmpty() && menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
             showTooltipMenu()
             return
         }
@@ -859,7 +862,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         menuItems.forEachIndexed { index, item ->
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
-            val indicator = if (multiple || item.mixed) CheckBox(context) else RadioButton(context)
+            val indicator = if (multiple) CheckBox(context) else RadioButton(context)
             indicator.apply {
                 isEnabled = enabled
                 isChecked = isSelected(item.identifier)
@@ -926,10 +929,6 @@ class MenuView(context: Context) : FrameLayout(context) {
                         append(", ")
                         append(itemSubtitle)
                     }
-                    if (item.mixed && android.os.Build.VERSION.SDK_INT < 30) {
-                        append(", ")
-                        append(context.getString(R.string.react_native_menus_mixed))
-                    }
                     if (destructive) {
                         append(", ")
                         append(DESTRUCTIVE_ANNOUNCEMENT)
@@ -940,13 +939,16 @@ class MenuView(context: Context) : FrameLayout(context) {
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                         super.onInitializeAccessibilityNodeInfo(host, info)
-                        info.className = if (submenu) Button::class.java.name else indicator.javaClass.name
-                        if (item.mixed && android.os.Build.VERSION.SDK_INT >= 30) {
-                            info.stateDescription = context.getString(R.string.react_native_menus_mixed)
+                        val mixed = item.identifier in mixedItems
+                        val legacyMixed = mixed && android.os.Build.VERSION.SDK_INT < 30
+                        info.className = when {
+                            submenu || legacyMixed -> Button::class.java.name
+                            mixed -> CheckBox::class.java.name
+                            else -> indicator.javaClass.name
                         }
-                        info.isCheckable = !submenu
-                        info.isChecked = !submenu && indicator.isChecked
-                        info.isSelected = !submenu && indicator.isChecked
+                        info.isCheckable = !submenu && !legacyMixed
+                        info.isChecked = !submenu && !mixed && indicator.isChecked
+                        info.isSelected = info.isChecked
                         // Surface the test id the way React Native does for `testID`
                         // (ReactAccessibilityDelegate sets viewIdResourceName), so black-box
                         // E2E tools see it as resource-id instead of it polluting
@@ -1033,22 +1035,37 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setTextColor(item.tintColor ?: getTextColor())
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
-            } else if (item.mixed) {
-                itemContainer.addView(TextView(context).apply {
-                    text = "−"
-                    textSize = 20f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(item.tintColor ?: Color.parseColor(checkedColor))
-                        cornerRadius = dp(3).toFloat()
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { setMargins(dp(6),0,dp(6),0) }
-                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                })
             } else {
-                indicators[item.identifier] = indicator
                 itemContainer.addView(indicator)
+                val standardMark = indicator.buttonDrawable
+                val standardTint = indicator.buttonTintList
+                val label = itemContainer.contentDescription
+                var showingMixed = false
+                // Keep the focusable row attached when a controlled selection changes.
+                val update: () -> Unit = {
+                    indicator.isChecked = isSelected(item.identifier)
+                    val mixed = item.identifier in mixedItems
+                    if (mixed != showingMixed) {
+                        showingMixed = mixed
+                        val partial = context.getString(R.string.react_native_menus_mixed)
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            itemContainer.stateDescription = if (mixed) partial else null
+                        } else {
+                            itemContainer.contentDescription = if (mixed) "$label, $partial" else label
+                        }
+                        if (mixed) {
+                            indicator.setButtonDrawable(R.drawable.react_native_menus_mixed)
+                            indicator.buttonTintList = android.content.res.ColorStateList.valueOf(
+                                item.tintColor ?: Color.parseColor(checkedColor)
+                            )
+                        } else {
+                            indicator.buttonDrawable = standardMark
+                            indicator.buttonTintList = standardTint
+                        }
+                    }
+                }
+                rowUpdates.add(update)
+                update()
             }
 
             radioGroup.addView(itemContainer)
