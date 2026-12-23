@@ -84,3 +84,6 @@ nitrogen/
 
 # Serena
 .serena/
+
+# Local Argent tests
+.argent/
