@@ -214,6 +214,10 @@ The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLab
 
 The default minimum hit area is 44 pt on iOS and 48 dp on Android. Android dialogs move accessibility focus into the menu and return it to the trigger on dismissal. Keep item titles meaningful even when you supply a custom label because UIKit's handling of item labels can vary.
 
+Use unique identifiers across all levels. Development builds warn about duplicates. Android custom menus follow system appearance and the trigger’s layout direction. Use the arrow keys to move through rows, Enter to activate, and Escape to go back or dismiss. The horizontal submenu keys reverse in RTL layouts.
+
+The [folder picker](example/src/App.tsx) demonstrates scrolling through 60 entries at larger font sizes. For TypeScript wrappers, the package exports `MenuItemState`, `MenuAlignment`, `IOSMenuElementSize` and `AndroidMenuDisplayMode`.
+
 ### Finding native rows
 
 Menu rows live outside the React tree. Give the trigger its own `testID` and use the item's `identifier` or custom `testID` for the action.

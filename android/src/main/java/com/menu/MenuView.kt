@@ -18,7 +18,6 @@ import android.widget.PopupWindow
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import com.facebook.react.bridge.Arguments
@@ -455,10 +454,14 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun refreshLevel() {
         val host = content ?: return
+        val keyboard = host.hasFocus() && !host.isInTouchMode
         indicators.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
-        anchoredMenu?.update()
+        anchoredMenu?.let { popup ->
+            popup.update(this, popup.width, popupHeight(popup, host))
+        }
+        if (host.isAttachedToWindow) focusFirstAction(host, keyboard)
     }
 
     private fun menuDismissed() {
@@ -510,6 +513,18 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
 
         val host = object : FrameLayout(context) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                val backKey = if (layoutDirection == LAYOUT_DIRECTION_RTL)
+                    KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+                val escape = event.keyCode == KeyEvent.KEYCODE_ESCAPE
+                if (escape || (event.keyCode == backKey && path.isNotEmpty())) {
+                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !navigateBack()) close()
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+
+
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val cap = if (androidMenuMaxHeight > 0) dp(androidMenuMaxHeight.coerceAtLeast(96)) else Int.MAX_VALUE
                 val limit = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
@@ -518,9 +533,21 @@ class MenuView(context: Context) : FrameLayout(context) {
                     else MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
             }
         }
+        host.layoutDirection = layoutDirection
         content = host
         refreshLevel()
         if (tooltip) showAnchoredMenu(host) else showDialogMenu(host)
+    }
+
+    // WRAP_CONTENT can leave the popup squeezed below a near-bottom trigger.
+    // Supply a measured height so Android can choose the side with more room.
+    private fun popupHeight(popup: PopupWindow, host: FrameLayout): Int {
+        val available = popup.getMaxAvailableHeight(this, dp(menuOffsetY))
+        host.measure(
+            MeasureSpec.makeMeasureSpec(popup.width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(available.coerceAtLeast(1), MeasureSpec.AT_MOST)
+        )
+        return host.measuredHeight
     }
 
     private fun showAnchoredMenu(host: FrameLayout) {
@@ -533,6 +560,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             cornerRadius = this@MenuView.radius
         })
         popup.elevation = if (androidMenuElevation < 0) 8 * metrics.density else dp(androidMenuElevation).toFloat()
+        if (isReduceMotionEnabled()) popup.animationStyle = 0
         popup.isOutsideTouchable = true
         popup.setOnDismissListener {
             anchoredMenu = null
@@ -544,6 +572,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             "end" -> if (rtl) 0 else width - popupWidth
             else -> if (rtl) width - popupWidth else 0
         }
+        popup.height = popupHeight(popup, host)
         popup.showAsDropDown(this, offset + dp(menuOffsetX), dp(menuOffsetY), Gravity.LEFT)
         menuOpened()
     }
@@ -552,7 +581,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         // Apply theme wrapper for PopupMenu
         val contextThemeWrapper = android.view.ContextThemeWrapper(
             context, 
-            if (themeVariant == "dark") android.R.style.Theme_DeviceDefault_NoActionBar 
+            if (isDarkMode()) android.R.style.Theme_DeviceDefault_NoActionBar
             else android.R.style.Theme_DeviceDefault_Light_NoActionBar
         )
         
@@ -663,9 +692,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 }
                 
                 // Add slide up animation, unless the user asked for reduced motion
-                if (!isReduceMotionEnabled()) {
-                    window.attributes?.windowAnimations = android.R.style.Animation_Dialog
-                }
+                window.setWindowAnimations(if (isReduceMotionEnabled()) 0 else android.R.style.Animation_Dialog)
             }
 
             // Name the window so TalkBack announces what just opened.
@@ -685,13 +712,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         currentDialog?.show()
         menuOpened()
 
-        // Move screen-reader focus into the menu once it is on screen.
-        dialogView.post {
-            dialogView.performAccessibilityAction(
-                AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
-                null
-            )
-        }
+
     }
 
     /**
@@ -738,6 +759,7 @@ class MenuView(context: Context) : FrameLayout(context) {
         // Header
         if (title.isNotEmpty() || path.isNotEmpty()) {
             val headerText = TextView(context).apply {
+                minimumHeight = dp(48)
                 text = title
                 if (path.isNotEmpty()) {
                     val rtl = this@MenuView.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -792,8 +814,9 @@ class MenuView(context: Context) : FrameLayout(context) {
             isFillViewport = false
         }
         
-        // Radio group for menu items - will grow with content
-        val radioGroup = RadioGroup(context).apply {
+        // Selection is controlled by JS. A RadioGroup would also consume arrow keys.
+        val rows = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(60, 20, 60, 20)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -848,6 +871,19 @@ class MenuView(context: Context) : FrameLayout(context) {
                 // WCAG 2.2 target size: rows are the primary controls inside the menu.
                 minimumHeight = (MIN_TOUCH_TARGET_DP * resources.displayMetrics.density).toInt()
 
+                if (enabled) {
+                    setOnFocusChangeListener { row, focused ->
+                        row.setBackgroundColor(if (focused) 0x303B82F6 else Color.TRANSPARENT)
+                    }
+                    if (submenu) setOnKeyListener { row, key, event ->
+                        val forwardKey = if (row.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+                            KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                        if (key != forwardKey) false else {
+                            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) row.performClick()
+                            true
+                        }
+                    }
+                }
                 if (enabled) setOnClickListener {
                     if (submenu) {
                         path.add(item)
@@ -964,7 +1000,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 val subtitleView = TextView(context).apply {
                     text = subtitle
                     textSize = 14f
-                    setTextColor(Color.parseColor("#8E8E93")) // Gray
+                    setTextColor(if (isDarkMode()) Color.LTGRAY else Color.DKGRAY)
                     setPadding(0, 4, 0, 0)
                 }
                 textContainer.addView(subtitleView)
@@ -979,16 +1015,18 @@ class MenuView(context: Context) : FrameLayout(context) {
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
             } else if (item.mixed) {
-                itemContainer.addView(TextView(context).apply {
-                    text = "−"
-                    textSize = 20f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
+                itemContainer.addView(object : View(context) {
+                    private val paint = android.graphics.Paint().apply { color = Color.WHITE }
+                    override fun onDraw(canvas: android.graphics.Canvas) {
+                        super.onDraw(canvas)
+                        canvas.drawRect(width * .2f, height * .45f, width * .8f, height * .55f, paint)
+                    }
+                }.apply {
                     background = android.graphics.drawable.GradientDrawable().apply {
                         setColor(item.tintColor ?: Color.parseColor(checkedColor))
                         cornerRadius = dp(3).toFloat()
                     }
-                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { setMargins(dp(6),0,dp(6),0) }
+                    layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { setMargins(dp(6), 0, dp(6), 0) }
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
             } else {
@@ -996,7 +1034,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 itemContainer.addView(indicator)
             }
 
-            radioGroup.addView(itemContainer)
+            rows.addView(itemContainer)
             
             // Add divider between items (except after the last item)
             if (index < menuItems.size - 1) {
@@ -1010,11 +1048,11 @@ class MenuView(context: Context) : FrameLayout(context) {
                     }
                     setBackgroundColor(if (isDarkMode()) Color.parseColor("#38383A") else Color.parseColor("#E0E0E0"))
                 }
-                radioGroup.addView(divider)
+                rows.addView(divider)
             }
         }
         
-        scrollView.addView(radioGroup)
+        scrollView.addView(rows)
         container.addView(scrollView)
         
         // Add some bottom padding for better visual spacing
@@ -1029,7 +1067,22 @@ class MenuView(context: Context) : FrameLayout(context) {
         return container
     }
 
+    private fun focusFirstAction(host: View, keyboard: Boolean) {
+        host.post {
+            if (content !== host || !host.isAttachedToWindow) return@post
+            val target = host.getFocusables(View.FOCUS_FORWARD).firstOrNull {
+                it.isEnabled && it.isClickable
+            } ?: return@post
+            if (keyboard) target.requestFocus()
+            val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            if (manager.isTouchExplorationEnabled) {
+                target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            }
+        }
+    }
+
     private fun menuOpened() {
+        content?.let { focusFirstAction(it, !isInTouchMode) }
         if (openHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         sendMenuEvent("onMenuOpen")
     }

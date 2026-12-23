@@ -47,6 +47,29 @@ describe('menu items passed to Fabric', () => {
     expect(flattenMenuItems([copy], [], false, 'copy')[0]?.checked).toBe(false);
   });
 
+  it('warns about repeated identifiers across levels in development', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      flattenMenuItems([group, copy]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('copy'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('keeps checked states aligned for a large menu', () => {
+    const rows = Array.from({ length: 1000 }, (_, index) => ({
+      title: String(index),
+      identifier: String(index),
+    }));
+    const result = flattenMenuItems(rows, ['999']);
+    expect(result).toHaveLength(1000);
+    expect(
+      result.filter((item) => item.checked).map((item) => item.identifier)
+    ).toEqual(['999']);
+  });
+
   it('preserves order and references the right parent at each level', () => {
     const items = flattenMenuItems([
       {

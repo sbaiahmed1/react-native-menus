@@ -203,6 +203,35 @@ function InteractionExample() {
   );
 }
 
+const folders = Array.from({ length: 60 }, (_, index) => ({
+  identifier: String(index),
+  title: `Folder ${index + 1}`,
+  subtitle: index % 10 === 0 ? 'Shared with the entire team' : undefined,
+}));
+
+function FolderPicker() {
+  const [folder, setFolder] = useState('0');
+  return (
+    <MenuView
+      testID="folder-picker"
+      accessibilityLabel={`Move to folder ${Number(folder) + 1}`}
+      menuItems={folders}
+      androidDisplayMode="tooltip"
+      androidMenuMaxHeight={320}
+      menuAlignment="start"
+      themeVariant="dark"
+      selectedIdentifier={folder}
+      onMenuSelect={({ nativeEvent }) => setFolder(nativeEvent.identifier)}
+    >
+      <View style={styles.button}>
+        <Text style={styles.buttonText}>
+          Move to · Folder {Number(folder) + 1}
+        </Text>
+      </View>
+    </MenuView>
+  );
+}
+
 export default function App() {
   return (
     <View style={styles.screen}>
@@ -237,6 +266,10 @@ export default function App() {
           Message actions
         </Text>
         <InteractionExample />
+        <Text accessibilityRole="header" style={styles.heading}>
+          Long menus
+        </Text>
+        <FolderPicker />
       </ScrollView>
     </View>
   );

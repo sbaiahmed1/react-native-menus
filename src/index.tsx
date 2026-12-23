@@ -21,6 +21,14 @@ const MenuCommands = Commands as unknown as {
 };
 
 export type { MenuItem, MenuSelectEvent };
+export type MenuItemState = NonNullable<MenuItem['state']>;
+export type MenuAlignment = NonNullable<NativeMenuViewProps['menuAlignment']>;
+export type IOSMenuElementSize = NonNullable<
+  NativeMenuViewProps['iosElementSize']
+>;
+export type AndroidMenuDisplayMode = NonNullable<
+  NativeMenuViewProps['androidDisplayMode']
+>;
 export { getMenuCapabilities, type MenuCapabilities } from './capabilities';
 
 // Re-export SF Symbols helpers for consumers
@@ -109,12 +117,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
     return (
       <View style={styles.relative} collapsable={false}>
         <NativeMenuView
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              zIndex: 1,
-            },
-          ]}
+          style={[StyleSheet.absoluteFill, styles.overlay]}
           ref={nativeRef}
           {...nativeProps}
         />
@@ -139,6 +142,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
 MenuView.displayName = 'MenuView';
 
 const styles = StyleSheet.create({
+  overlay: { zIndex: 1 },
   relative: {
     position: 'relative',
   },
