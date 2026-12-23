@@ -520,7 +520,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 - (NSString *)labelFromSelectedItem
 {
     const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
-    if (props.selectedIdentifier.empty()) return nil;
+    if (!props.hasSelectedIdentifier) return nil;
     for (const auto &item : props.menuItems) {
         if (item.checked && item.identifier == props.selectedIdentifier) {
             return item.accessibilityLabel.empty() ? @(item.title.c_str()) : @(item.accessibilityLabel.c_str());
