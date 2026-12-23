@@ -371,6 +371,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         NSString *identifier = @(item.identifier.c_str());
         NSString *title = @(item.title.c_str());
         UIImage *image = item.iosImage.empty() ? nil : [UIImage imageNamed:@(item.iosImage.c_str())];
+        BOOL hasAsset = image != nil;
         CGFloat size = item.iconSize > 0 ? MIN(48, MAX(12, item.iconSize)) : 0;
         if (image && size && image.size.width > 0 && image.size.height > 0) {
             CGFloat scale = size / MAX(image.size.width, image.size.height);
@@ -383,7 +384,8 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
             UIImageSymbolConfiguration *config = size ? [UIImageSymbolConfiguration configurationWithPointSize:size] : nil;
             image = [UIImage systemImageNamed:@(item.iosSymbol.c_str()) withConfiguration:config];
         }
-        const auto &tint = item.tintColor.empty() ? item.color : item.tintColor;
+        if (hasAsset) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+        const auto &tint = !hasAsset && item.tintColor.empty() ? item.color : item.tintColor;
         UIColor *color = [self hexStringToColor:@(tint.c_str())];
         if (color) image = [image imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
 
