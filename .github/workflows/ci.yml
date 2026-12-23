@@ -160,3 +160,40 @@ jobs:
       - name: Build example for iOS
         run: |
           yarn turbo run build:ios --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+
+  build-ios-spm:
+    runs-on: macos-latest
+    env:
+      # The Expo example uses CocoaPods. Test SwiftPM in a bare consumer app.
+      RN_VERSION: 0.88.1
+      RN_CLI_VERSION: 20.2.0
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Pack the library
+        run: |
+          yarn prepare
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+
+      - name: Autolink the published files with SwiftPM
+        run: |
+          cd "$RUNNER_TEMP"
+          npx --yes @react-native-community/cli@"$RN_CLI_VERSION" init SpmApp \
+            --version "$RN_VERSION" --skip-install --skip-git-init --install-pods false
+          cd SpmApp
+          npm install --no-audit --no-fund ../react-native-menus-*.tgz
+          test -f node_modules/react-native-menus/Package.swift
+          npx react-native spm add --deintegrate --yes
+          grep -F 'NSClassFromString(@"MenuView")' ios/build/generated/ios/ReactCodegen/RCTThirdPartyComponentsProvider.mm
+
+      - name: Build the SwiftPM app for iOS
+        run: |
+          cd "$RUNNER_TEMP/SpmApp/ios"
+          xcodebuild -quiet -project SpmApp.xcodeproj -scheme SpmApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
