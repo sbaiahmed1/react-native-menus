@@ -319,6 +319,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 {
     if (!_menuButton) return;
     const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    _menuButton.menuOffset = CGPointMake(props.menuOffsetX, props.menuOffsetY);
     _menuButton.alignment = props.menuAlignment;
     _menuButton.enabled = !_disabled;
     _menuButton.userInteractionEnabled = !_disabled;
@@ -347,7 +348,11 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         [[self activeMenuInteraction] updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
             // UIKit requests an update for each visible level, including the root.
             UIMenu *updated = submenus[visible.identifier] ?: menu;
-            return [visible menuByReplacingChildren:updated.children];
+            UIMenu *replacement = [visible menuByReplacingChildren:updated.children];
+            if (@available(iOS 16.0, *)) {
+                replacement.preferredElementSize = updated.preferredElementSize;
+            }
+            return replacement;
         }];
     }
 }

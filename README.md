@@ -218,7 +218,7 @@ await element(by.id('sort-menu')).tap();
 await element(by.id('date')).tap();
 ```
 
-Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, icons, explicit sizing, offsets or nested filters use an anchored window with custom native rows.
+Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, Android icons, item tints, explicit alignment, sizing, offsets, corner radius, elevation, multiple selection, keep-open actions or submenus use an anchored window with custom native rows.
 
 ## Example app
 
