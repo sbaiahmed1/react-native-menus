@@ -46,11 +46,27 @@ yarn add react-native-menus
 
 ### iOS Setup
 
-For iOS, run:
+For CocoaPods, run the following from the app root.
 
 ```bash
 cd ios && pod install
 ```
+
+#### Swift Package Manager (SPM)
+
+If your app already uses React Native’s SwiftPM integration, run this from
+the app root after installing `react-native-menus`.
+
+```bash
+npx react-native spm update
+```
+
+Open the app’s `.xcodeproj` and rebuild. React Native autolinks
+`ReactNativeMenus` and generates the Fabric headers for `MenuView`.
+The manifest relies on those app-generated packages, so adding this repository
+directly in Xcode won’t work.
+
+SwiftPM is tested with React Native 0.88.1. The Expo example uses CocoaPods.
 
 ### Android Setup
 
