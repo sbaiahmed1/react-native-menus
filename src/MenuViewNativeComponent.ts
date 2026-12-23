@@ -1,13 +1,20 @@
 import type { ViewProps, HostComponent, HostInstance } from 'react-native';
 import { codegenNativeComponent, codegenNativeCommands } from 'react-native';
-import type { BubblingEventHandler } from 'react-native/Libraries/Types/CodegenTypes';
-import type { WithDefault } from 'react-native/Libraries/Types/CodegenTypesNamespace';
+import type {
+  BubblingEventHandler,
+  DirectEventHandler,
+  WithDefault,
+} from 'react-native/Libraries/Types/CodegenTypesNamespace';
 
 export interface MenuItem {
   identifier: string;
   title: string;
   subtitle?: string;
   destructive?: boolean;
+  /** Show the item without allowing selection. */
+  disabled?: boolean;
+  /** Start a new group before this item. Ignored for the first item. */
+  separatorBefore?: boolean;
   // iOS-only: SF Symbol name to show beside the title
   iosSymbol?: string;
   /**
@@ -48,6 +55,9 @@ export interface NativeProps extends ViewProps {
   selectedIdentifier?: string;
   disabled?: boolean;
   androidDisplayMode?: WithDefault<'dialog' | 'tooltip', 'dialog'>;
+  activationMode?: WithDefault<'press' | 'longPress', 'press'>;
+  onMenuOpen?: DirectEventHandler<null>;
+  onMenuClose?: DirectEventHandler<null>;
   onMenuSelect?: BubblingEventHandler<MenuSelectEvent>;
   /**
    * Expands the trigger's *hit area* to at least 44pt (iOS) / 48dp (Android) when the

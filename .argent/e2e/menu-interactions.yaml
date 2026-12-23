@@ -1,0 +1,18 @@
+version: 1
+executionPrerequisite: Open the fresh MenuExample interactions screen with long
+  press on, Android tooltip off, zero events and no developer overlay.
+steps:
+  - echo: Tap briefly and verify that long press mode ignores it.
+  - tap: { text: Hold for actions }
+  - assert: { text: { in: { id: menu-status }, equals: Opened 0 · Closed 0 · Selected None } }
+  - echo: Hold the trigger to open the action menu.
+  - long-press: { text: Hold for actions }
+  - await: { visible: { id: paste } }
+  - await: { idle: true }
+  - echo: Tap disabled Paste and check that Copy is still available.
+  - tap: { id: paste }
+  - await: { visible: { id: copy } }
+  - echo: Choose Copy and verify both lifecycle events and the selected action.
+  - tap: { id: copy }
+  - await: { text: { in: { id: menu-status }, equals: Opened 1 · Closed 1 · Selected Copy } }
+  - await: { idle: true }

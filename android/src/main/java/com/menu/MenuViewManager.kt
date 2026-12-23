@@ -55,6 +55,11 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.setDisabled(disabled)
     }
 
+    @ReactProp(name = "activationMode")
+    fun setActivationMode(view: MenuView, mode: String?) {
+        view.setActivationMode(mode)
+    }
+
     @ReactProp(name = "androidDisplayMode")
     fun setAndroidDisplayMode(view: MenuView, androidDisplayMode: String?) {
         view.setAndroidDisplayMode(androidDisplayMode)
@@ -86,6 +91,11 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
             else -> super.receiveCommand(root, commandId, args)
         }
     }
+
+    override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> = mapOf(
+        "onMenuOpen" to mapOf("registrationName" to "onMenuOpen"),
+        "onMenuClose" to mapOf("registrationName" to "onMenuClose")
+    )
 
     override fun getExportedCustomBubblingEventTypeConstants(): Map<String, Any> {
         return mapOf(

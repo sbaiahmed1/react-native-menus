@@ -32,6 +32,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private var checkedColor: String = "#007AFF" // Default iOS blue
     private var uncheckedColor: String = "#8E8E93" // Default iOS gray
     private var textColor: String? = null
+    private var longPress = false
     private var disabled: Boolean = false
     private var androidDisplayMode: String? = "dialog"
     private var accessibilityLabelProp: String? = null
@@ -85,7 +86,7 @@ class MenuView(context: Context) : FrameLayout(context) {
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
             return when (action) {
-                AccessibilityNodeInfo.ACTION_EXPAND -> {
+                AccessibilityNodeInfo.ACTION_CLICK, AccessibilityNodeInfo.ACTION_EXPAND -> {
                     open()
                     true
                 }
@@ -273,19 +274,20 @@ class MenuView(context: Context) : FrameLayout(context) {
         return true
     }
 
-    override fun onTouchEvent(event: android.view.MotionEvent?): Boolean {
-        // Handle touch events - show menu on tap only if not disabled
-        if (disabled) {
-            return false
-        }
-        if (event?.action == android.view.MotionEvent.ACTION_UP) {
-            performClick()
-            return true
-        }
-        return super.onTouchEvent(event)
+    fun setActivationMode(mode: String?) {
+        longPress = mode == "longPress"
+        updateDisabledState()
+    }
+
+    // Let View handle long-press timing, movement and cancellation by scrolling.
+    override fun performLongClick(): Boolean {
+        if (!longPress || disabled) return false
+        showMenu()
+        return true
     }
 
     override fun performClick(): Boolean {
+        if (longPress || disabled) return false
         super.performClick()
         showMenu()
         return true
@@ -336,6 +338,7 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun updateDisabledState() {
         isClickable = !disabled
+        isLongClickable = longPress && !disabled
         isFocusable = !disabled
     }
 
@@ -391,8 +394,8 @@ class MenuView(context: Context) : FrameLayout(context) {
                         menuItem["subtitle"] = item.getString("subtitle") ?: ""
                     }
                     
-                    if (item.hasKey("destructive")) {
-                        menuItem["destructive"] = item.getBoolean("destructive")
+                    for (key in listOf("destructive", "disabled", "separatorBefore")) {
+                        if (item.hasKey(key) && !item.isNull(key)) menuItem[key] = item.getBoolean(key)
                     }
 
                     if (item.hasKey("accessibilityLabel")) {
@@ -440,7 +443,7 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     private fun showMenu() {
         // A second menu would orphan the first one's reference, leaving it undismissable
-        if (isMenuShowing()) {
+        if (disabled || menuItems.isEmpty() || isMenuShowing()) {
             return
         }
 
@@ -465,16 +468,22 @@ class MenuView(context: Context) : FrameLayout(context) {
         val popup = android.widget.PopupMenu(contextThemeWrapper, this)
         currentPopup = popup
         
-        // Add items to the menu
-        menuItems.forEachIndexed { index, item ->
+        val items = menuItems
+        var group = 0
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            popup.menu.setGroupDividerEnabled(true)
+        }
+        items.forEachIndexed { index, item ->
             val title = item["title"] as String
             val identifier = item["identifier"] as String
             val destructive = item["destructive"] as? Boolean == true
             
-            val menuItem = popup.menu.add(0, index, index, title)
+            if (index > 0 && item["separatorBefore"] == true) group++
+            val menuItem = popup.menu.add(group, index, index, title)
+            menuItem.isEnabled = item["disabled"] != true
             
             // Handle destructive items (Red text)
-            if (destructive) {
+            if (destructive && menuItem.isEnabled) {
                 val spannableTitle = android.text.SpannableString(title)
                 spannableTitle.setSpan(
                     android.text.style.ForegroundColorSpan(Color.RED),
@@ -507,8 +516,8 @@ class MenuView(context: Context) : FrameLayout(context) {
         
         popup.setOnMenuItemClickListener { menuItem ->
             val index = menuItem.itemId
-            if (index >= 0 && index < menuItems.size) {
-                val item = menuItems[index]
+            if (menuItem.isEnabled && index in items.indices) {
+                val item = items[index]
                 selectMenuItem(item["identifier"] as String, item["title"] as String)
                 true
             } else {
@@ -518,9 +527,11 @@ class MenuView(context: Context) : FrameLayout(context) {
         
         popup.setOnDismissListener {
             currentPopup = null
+            sendMenuEvent("onMenuClose")
         }
         
         popup.show()
+        sendMenuEvent("onMenuOpen")
     }
 
     private fun showDialogMenu() {
@@ -570,11 +581,13 @@ class MenuView(context: Context) : FrameLayout(context) {
             // Clear reference when dialog is dismissed
             setOnDismissListener {
                 currentDialog = null
+                sendMenuEvent("onMenuClose")
                 returnAccessibilityFocusToTrigger()
             }
         }
 
         currentDialog?.show()
+        sendMenuEvent("onMenuOpen")
 
         // Move screen-reader focus into the menu once it is on screen.
         dialogView.post {
@@ -640,7 +653,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             val separator = View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (0.5 * context.resources.displayMetrics.density).toInt()
+                    (0.5f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
                 )
                 setBackgroundColor(if (isDarkMode()) Color.parseColor("#38383A") else Color.parseColor("#E0E0E0"))
             }
@@ -689,22 +702,9 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
         
         menuItems.forEachIndexed { index, item ->
-            // We'll create a custom view that mimics a RadioButton but allows rich content
-            // However, since the user specifically requested "RadioButton", we will use a RadioButton
-            // but we'll need to customize it heavily or wrap it to support subtitle/icon.
-            // A standard RadioButton in Android is a TextView with a button drawable. 
-            // It's hard to add a subtitle/icon *inside* the RadioButton text easily without Spannables or custom compound drawables.
-            
-            // To respect "restore RadioButton" but also "rich features", we can use a RadioButton 
-            // but set its text to empty and put it inside a container with our rich views, 
-            // OR we can just use RadioButton and try to use SpannableString for title/subtitle 
-            // and compound drawables for icons.
-            
-            // Let's try the container approach where the RadioButton is the "checkmark" 
-            // and the whole row is clickable.
-
-            // RadioButton as the selection indicator - created first to be referenced in itemContainer listener
+            val enabled = item["disabled"] != true
             val radioButton = RadioButton(context).apply {
+                isEnabled = enabled
                 isChecked = item["identifier"] == selectedItemIdentifier
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -724,12 +724,9 @@ class MenuView(context: Context) : FrameLayout(context) {
                 )
                 buttonTintList = colorStateList
 
-                // Handle click directly on radio button (though hidden from accessibility, it might still be clickable)
-                setOnClickListener {
-                    selectMenuItem(item["identifier"] as String, item["title"] as String)
-                    currentDialog?.dismiss()
-                }
-
+                // Only the row handles clicks, including taps on the indicator.
+                isClickable = false
+                isFocusable = false
                 // Hide from accessibility as the container will represent the item
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -743,13 +740,15 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setMargins(0, 16, 0, 16)
                 }
                 gravity = Gravity.CENTER_VERTICAL
-                isClickable = true
-                isFocusable = true
+                isEnabled = enabled
+                isFocusable = enabled
+                if (!enabled) alpha = 0.4f
                 // WCAG 2.2 target size: rows are the primary controls inside the menu.
                 minimumHeight = (MIN_TOUCH_TARGET_DP * resources.displayMetrics.density).toInt()
 
-                setOnClickListener {
-                    radioButton.performClick()
+                if (enabled) setOnClickListener {
+                    selectMenuItem(item["identifier"] as String, item["title"] as String)
+                    currentDialog?.dismiss()
                 }
 
                 // The row is the accessible item, so announce it as one node rather than
@@ -788,7 +787,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                         if (itemTestID != null) {
                             info.viewIdResourceName = itemTestID
                         }
-                        if (itemHint != null) {
+                        if (enabled && itemHint != null) {
                             info.addAction(
                                 AccessibilityNodeInfo.AccessibilityAction(
                                     AccessibilityNodeInfo.ACTION_CLICK,
@@ -844,10 +843,11 @@ class MenuView(context: Context) : FrameLayout(context) {
             
             // Add divider between items (except after the last item)
             if (index < menuItems.size - 1) {
+                val startsGroup = menuItems[index + 1]["separatorBefore"] == true
                 val divider = View(context).apply {
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
-                        (0.5 * context.resources.displayMetrics.density).toInt()
+                        ((if (startsGroup) 4f else 0.5f) * resources.displayMetrics.density).toInt().coerceAtLeast(1)
                     ).apply {
                         setMargins(0, 8, 0, 8)
                     }
@@ -883,10 +883,12 @@ class MenuView(context: Context) : FrameLayout(context) {
             putString("title", title)
         }
         
-        val reactContext = context as ReactContext
-        reactContext
-            .getJSModule(RCTEventEmitter::class.java)
-            .receiveEvent(id, "onMenuSelect", event)
+        sendMenuEvent("onMenuSelect", event)
+    }
+
+    private fun sendMenuEvent(name: String, event: WritableMap = Arguments.createMap()) {
+        (context as ReactContext).getJSModule(RCTEventEmitter::class.java)
+            .receiveEvent(id, name, event)
     }
 
     companion object {

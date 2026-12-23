@@ -2,13 +2,82 @@ import { useState, useRef } from 'react';
 import {
   Alert,
   Button,
+  Platform,
   SafeAreaView,
+  Switch,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { MenuView, asSFSymbol, type NativeRef } from 'react-native-menus';
+
+const InteractionExample = () => {
+  const [tooltip, setTooltip] = useState(false);
+  const [longPress, setLongPress] = useState(true);
+  const [opens, setOpens] = useState(0);
+  const [closes, setCloses] = useState(0);
+  const [selection, setSelection] = useState('None');
+  const label = longPress ? 'Hold for actions' : 'Tap for actions';
+
+  return (
+    <View style={styles.demo}>
+      <Text style={styles.subtitle}>Menu interactions</Text>
+      <View style={styles.controls}>
+        <Text>Long press</Text>
+        <Switch
+          accessibilityLabel="Long press"
+          value={longPress}
+          onValueChange={setLongPress}
+        />
+        {Platform.OS === 'android' && (
+          <>
+            <Text>Tooltip</Text>
+            <Switch
+              accessibilityLabel="Tooltip"
+              value={tooltip}
+              onValueChange={setTooltip}
+            />
+          </>
+        )}
+      </View>
+      <MenuView
+        accessibilityLabel={label}
+        activationMode={longPress ? 'longPress' : 'press'}
+        androidDisplayMode={tooltip ? 'tooltip' : 'dialog'}
+        menuItems={[
+          { identifier: 'copy', title: 'Copy', iosSymbol: 'doc.on.doc' },
+          {
+            identifier: 'paste',
+            title: 'Paste',
+            iosSymbol: 'doc.on.clipboard',
+            disabled: true,
+          },
+          {
+            identifier: 'remove',
+            title: 'Remove',
+            iosSymbol: 'trash',
+            separatorBefore: true,
+            destructive: true,
+          },
+        ]}
+        onMenuOpen={() => setOpens((n) => n + 1)}
+        onMenuClose={() => setCloses((n) => n + 1)}
+        onMenuSelect={({ nativeEvent }) => setSelection(nativeEvent.title)}
+      >
+        <View style={styles.actionButton}>
+          <Text style={styles.actionLabel}>{label}</Text>
+        </View>
+      </MenuView>
+      <Text style={styles.hint}>
+        Paste is disabled. Remove starts a new group.
+      </Text>
+      <Text testID="menu-status">
+        Opened {opens} · Closed {closes} · Selected {selection}
+      </Text>
+    </View>
+  );
+};
 
 const App = () => {
   const themeMenuRef = useRef<NativeRef>(null);
@@ -44,9 +113,7 @@ const App = () => {
       <ScrollView style={styles.scrollView}>
         <View style={styles.content}>
           <Text style={styles.title}>React Native Menu Examples</Text>
-          <Text style={styles.description}>
-            Tap any menu to see native iOS/Android context menus
-          </Text>
+          <InteractionExample />
 
           {/* Example 1: Theme Selector */}
           <View style={styles.menuContainer}>
@@ -303,8 +370,28 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '600',
   },
-  description: {
-    color: '#6b7280',
+  demo: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#f1f5ff',
+    gap: 12,
+  },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  actionButton: {
+    padding: 14,
+    backgroundColor: '#274cac',
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  actionLabel: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   menuContainer: {
     gap: 12,
