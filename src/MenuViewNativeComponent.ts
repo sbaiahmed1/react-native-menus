@@ -16,7 +16,7 @@ export interface NativeMenuItem {
   keepOpenOnSelect?: boolean;
   /** Android title color and fallback iOS symbol tint (#RRGGBB). */
   color?: string;
-  /** iOS symbol or Android checked indicator tint (#RRGGBB). */
+  /** Icon or Android checked indicator tint (#RRGGBB). */
   tintColor?: string;
   identifier: string;
   title: string;

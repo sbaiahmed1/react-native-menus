@@ -25,7 +25,7 @@ internal data class MenuEntry(
         identifier = item.getString("identifier").orEmpty(),
         title = item.getString("title").orEmpty(),
         androidIcon = item.getString("androidIcon")?.takeIf { it.isNotBlank() },
-        iconSize = if (item.hasKey("iconSize") && item.getInt("iconSize") > 0)
+        iconSize = if (item.hasKey("iconSize") && !item.isNull("iconSize") && item.getInt("iconSize") > 0)
             item.getInt("iconSize").coerceIn(12, 48) else 22,
         subtitle = item.getString("subtitle"),
         mixed = item.flag("mixed"),
