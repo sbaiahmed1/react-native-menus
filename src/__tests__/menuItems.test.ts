@@ -1,0 +1,84 @@
+import { flattenMenuItems, selectionProps, type MenuItem } from '../menuItems';
+
+const copy = { identifier: 'copy', title: 'Copy' };
+const paste = { identifier: 'paste', title: 'Paste', disabled: true };
+const group = { identifier: 'edit', title: 'Edit', children: [copy, paste] };
+
+describe('menu items passed to Fabric', () => {
+  it('clears single selection when controlled multi-selection is empty', () => {
+    expect(selectionProps('copy')).toEqual({
+      multiple: false,
+      selectedIdentifier: 'copy',
+    });
+    expect(selectionProps('copy', [])).toStrictEqual({
+      multiple: true,
+      selectedIdentifier: undefined,
+    });
+  });
+
+  it('preserves order and references the right parent at each level', () => {
+    const items = flattenMenuItems([
+      {
+        identifier: 'more',
+        title: 'More',
+        children: [group, { identifier: 'save', title: 'Save' }],
+      },
+      { identifier: 'done', title: 'Done' },
+    ]);
+    expect(items.map(({ identifier, parent }) => [identifier, parent])).toEqual(
+      [
+        ['more', 0],
+        ['edit', 1],
+        ['copy', 2],
+        ['paste', 2],
+        ['save', 1],
+        ['done', 0],
+      ]
+    );
+    expect(items.every((item) => !('children' in item))).toBe(true);
+  });
+
+  it('checks only selected leaves, including disabled ones', () => {
+    const ids = ['edit', 'copy', 'paste', 'missing'];
+    expect(flattenMenuItems([group], ids).map((item) => item.checked)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(flattenMenuItems([group], []).every((item) => !item.checked)).toBe(
+      true
+    );
+  });
+
+  it('applies explicit overrides in either direction and treats empty children as a leaf', () => {
+    const item: MenuItem = { ...copy, children: [] };
+    expect(flattenMenuItems([item], ['copy'])[0]).toMatchObject({
+      checked: true,
+      keepOpenOnSelect: false,
+    });
+    expect(
+      flattenMenuItems([{ ...item, keepOpenOnSelect: true }])[0]
+        ?.keepOpenOnSelect
+    ).toBe(true);
+    expect(
+      flattenMenuItems(
+        [{ ...group, children: [copy, { ...paste, keepOpenOnSelect: false }] }],
+        [],
+        true
+      ).map((row) => row.keepOpenOnSelect)
+    ).toEqual([false, true, false]);
+  });
+
+  it('preserves per-item styling, grouping and accessibility without mutating input', () => {
+    const item = Object.freeze({
+      ...copy,
+      color: '#004477',
+      tintColor: '#112233',
+      separatorBefore: true,
+      testID: 'copy-button',
+      accessibilityLabel: 'Copy text',
+    });
+    expect(flattenMenuItems([item])[0]).toMatchObject(item);
+    expect(flattenMenuItems()).toEqual([]);
+  });
+});

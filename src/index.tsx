@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import React, { useRef, useImperativeHandle } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import type {
-  MenuItem,
   MenuSelectEvent,
   MenuViewRef,
   MenuViewProps as NativeMenuViewProps,
 } from './MenuViewNativeComponent';
+import { flattenMenuItems, selectionProps, type MenuItem } from './menuItems';
 import NativeMenuView, { Commands } from './MenuViewNativeComponent';
 
 /**
@@ -26,7 +26,13 @@ export type { MenuItem, MenuSelectEvent };
 export type { SFSymbol } from './sf-symbols';
 export { asSFSymbol, isLikelySFSymbol, CommonSFSymbols } from './sf-symbols';
 
-export interface MenuViewProps extends Omit<NativeMenuViewProps, 'children'> {
+export interface MenuViewProps
+  extends Omit<NativeMenuViewProps, 'children' | 'menuItems' | 'multiple'> {
+  menuItems?: readonly MenuItem[];
+  /** Controlled multi-selection. Takes precedence over selectedIdentifier. */
+  selectedIdentifiers?: readonly string[];
+  /** Keep the menu visible after a leaf action (iOS 16+ and Android). */
+  keepOpenOnSelect?: boolean;
   children?: ReactNode;
   disabled?: boolean;
 }
@@ -45,7 +51,23 @@ export interface NativeRef {
 
 export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
   (props, ref) => {
-    const { children, ...nativeProps } = props;
+    const {
+      children,
+      menuItems,
+      selectedIdentifiers,
+      selectedIdentifier,
+      keepOpenOnSelect,
+      ...rest
+    } = props;
+    const items = React.useMemo(
+      () => flattenMenuItems(menuItems, selectedIdentifiers, keepOpenOnSelect),
+      [menuItems, selectedIdentifiers, keepOpenOnSelect]
+    );
+    const nativeProps = {
+      ...rest,
+      menuItems: items,
+      ...selectionProps(selectedIdentifier, selectedIdentifiers),
+    };
     const nativeRef = useRef<MenuViewRef>(null);
 
     useImperativeHandle(

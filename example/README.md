@@ -1,8 +1,10 @@
-# react-native-menus example
+# React Native Menus example
 
-An [Expo](https://docs.expo.dev/) app that exercises every `MenuView` feature: theming, SF
-Symbols, subtitles, destructive items, the Android tooltip/dialog display modes, and the
-imperative `open()` / `close()` ref methods.
+Try three menus in the same [Expo](https://docs.expo.dev/) development build.
+
+- **[Inbox filters](src/AdvancedMenu.tsx)** — Select Pinned and Unread together, then open Labels → Priority. Change the alignment or switch between tooltip and dialog on Android.
+- **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
+- **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
 
 > **This app cannot run in Expo Go.** `react-native-menus` ships custom Fabric native code, so it
 > needs a development build. The commands below produce one.
@@ -17,7 +19,7 @@ yarn example ios      # build and run on an iOS simulator
 yarn example android  # build and run on an Android emulator
 ```
 
-Each of those runs `expo prebuild` first, so the native projects are generated for you.
+Expo generates the native project on the first build for each platform.
 
 To start only the dev server against an already-installed build:
 
