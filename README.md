@@ -154,6 +154,10 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 | `activationMode` | `press` (default) or `longPress`. |
 | `disabled` | Block touch and programmatic opening. Defaults to `false`. |
 | `title` | Optional menu heading. |
+| `iosElementSize` | Preferred UIKit row size on iOS 16+. Choose `auto`, `small`, `medium`, or `large`. |
+| `menuOffsetX` / `menuOffsetY` | Shift the anchor right or down by a signed number of points or dp. Screen edges can limit placement. |
+| `androidMenuWidth` / `androidMenuMaxHeight` | Positive integer dp. Minimums of 160 and 96 respectively, subject to screen space. |
+| `androidMenuCornerRadius` / `androidMenuElevation` | Nonnegative integer dp. Zero removes rounding or elevation. |
 | `menuAlignment` | `auto` (default), `start`, `center`, or `end`. Applies to anchored menus. |
 | `androidDisplayMode` | `dialog` (default) or `tooltip` for a menu anchored to the trigger. |
 | `themeVariant` | `system` (default), `light`, or `dark`. |
@@ -176,6 +180,7 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 | `disabled` | Show the item but prevent selection. |
 | `destructive` | Mark an action such as Delete as destructive. |
 | `separatorBefore` | Start a new group. Ignored on the first item. |
+| `iosDisplayInline` | Display a submenu’s children under its title on iOS. Android retains the submenu. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
 | `iconSize` | Requested icon size in points or dp (12–48). UIKit may adjust the final size. |
@@ -213,7 +218,7 @@ await element(by.id('sort-menu')).tap();
 await element(by.id('date')).tap();
 ```
 
-Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Advanced tooltips such as the nested filters above use an anchored window with custom native rows.
+Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, Android icons, item tints, explicit alignment, sizing, offsets, corner radius, elevation, multiple selection, keep-open actions or submenus use an anchored window with custom native rows.
 
 ## Example app
 

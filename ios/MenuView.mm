@@ -17,12 +17,13 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 {
     return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol, item.iosImage, item.iconSize,
                     item.checked, item.keepOpenOnSelect, item.destructive, item.disabled,
-                    item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
+                    item.iosDisplayInline, item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
                     item.accessibilityHint, item.testID);
 }
 
 // Observe UIKit's presentation lifecycle, including dismissal without a selection.
 @interface RNMenusButton : UIButton
+@property (nonatomic) CGPoint menuOffset;
 @property (nonatomic) MenuViewMenuAlignment alignment;
 @property (nonatomic, copy) void (^visibilityChanged)(BOOL);
 @end
@@ -32,7 +33,8 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)configuration
 {
     if (self.alignment == MenuViewMenuAlignment::Auto) {
-        return [super menuAttachmentPointForConfiguration:configuration];
+        CGPoint point = [super menuAttachmentPointForConfiguration:configuration];
+        return CGPointMake(point.x + self.menuOffset.x, point.y + self.menuOffset.y);
     }
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     CGFloat x = CGRectGetMidX(self.bounds);
@@ -40,7 +42,7 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
         BOOL right = (self.alignment == MenuViewMenuAlignment::End) != rtl;
         x = right ? CGRectGetMaxX(self.bounds) : CGRectGetMinX(self.bounds);
     }
-    return CGPointMake(x, CGRectGetMaxY(self.bounds));
+    return CGPointMake(x + self.menuOffset.x, CGRectGetMaxY(self.bounds) + self.menuOffset.y);
 }
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
@@ -290,8 +292,10 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
                                [](const auto &a, const auto &b) { return menuFields(a) == menuFields(b); }) ||
                    oldViewProps.selectedIdentifier != newViewProps.selectedIdentifier ||
                    oldViewProps.disabled != newViewProps.disabled ||
+                   oldViewProps.iosElementSize != newViewProps.iosElementSize ||
                    oldViewProps.title != newViewProps.title;
     [super updateProps:props oldProps:oldProps];
+    _menuButton.menuOffset = CGPointMake(newViewProps.menuOffsetX, newViewProps.menuOffsetY);
     _menuButton.alignment = newViewProps.menuAlignment;
     if (rebuild) [self updateMenu];
     [self updateAccessibility];
@@ -299,10 +303,23 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 
 using MenuLevels = std::vector<std::vector<size_t>>;
 
+static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
+{
+    if (@available(iOS 16.0, *)) {
+        switch (size) {
+            case MenuViewIosElementSize::Small: menu.preferredElementSize = UIMenuElementSizeSmall; break;
+            case MenuViewIosElementSize::Medium: menu.preferredElementSize = UIMenuElementSizeMedium; break;
+            case MenuViewIosElementSize::Large: menu.preferredElementSize = UIMenuElementSizeLarge; break;
+            default: break;
+        }
+    }
+}
+
 - (void)updateMenu
 {
     if (!_menuButton) return;
     const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    _menuButton.menuOffset = CGPointMake(props.menuOffsetX, props.menuOffsetY);
     _menuButton.alignment = props.menuAlignment;
     _menuButton.enabled = !_disabled;
     _menuButton.userInteractionEnabled = !_disabled;
@@ -322,6 +339,7 @@ using MenuLevels = std::vector<std::vector<size_t>>;
     NSMutableDictionary<NSString *, UIMenu *> *submenus = _menuVisible ? [NSMutableDictionary dictionary] : nil;
     NSArray *elements = [self elementsAt:0 levels:levels props:props submenus:submenus];
     UIMenu *menu = [UIMenu menuWithTitle:_menuTitle ?: @"" children:elements];
+    applyElementSize(menu, props.iosElementSize);
     if (!_menuVisible) {
         _menuButton.menu = menu;
     } else {
@@ -330,7 +348,19 @@ using MenuLevels = std::vector<std::vector<size_t>>;
         [[self activeMenuInteraction] updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visible) {
             // UIKit requests an update for each visible level, including the root.
             UIMenu *updated = submenus[visible.identifier] ?: menu;
-            return [visible menuByReplacingChildren:updated.children];
+            UIMenu *replacement = [UIMenu menuWithTitle:updated.title
+                                                   image:updated.image
+                                              identifier:visible.identifier
+                                                 options:updated.options
+                                                children:updated.children];
+            if (@available(iOS 15.0, *)) replacement.subtitle = updated.subtitle;
+            replacement.accessibilityIdentifier = updated.accessibilityIdentifier;
+            replacement.accessibilityLabel = updated.accessibilityLabel;
+            replacement.accessibilityHint = updated.accessibilityHint;
+            if (@available(iOS 16.0, *)) {
+                replacement.preferredElementSize = updated.preferredElementSize;
+            }
+            return replacement;
         }];
     }
 }
@@ -375,7 +405,9 @@ using MenuLevels = std::vector<std::vector<size_t>>;
         UIMenuElement *element;
         if (!levels[index + 1].empty() && !item.disabled) {
             NSArray *children = [self elementsAt:index + 1 levels:levels props:props submenus:submenus];
-            UIMenu *submenu = [UIMenu menuWithTitle:title image:image identifier:identifier options:0 children:children];
+            UIMenu *submenu = [UIMenu menuWithTitle:title image:image identifier:identifier
+                                           options:item.iosDisplayInline ? UIMenuOptionsDisplayInline : 0 children:children];
+            applyElementSize(submenu, props.iosElementSize);
             submenus[identifier] = submenu;
             element = submenu;
         } else {

@@ -13,6 +13,7 @@ const filters: readonly MenuItem[] = [
   {
     identifier: 'pinned',
     title: 'Pinned',
+    subtitle: 'Keep at the top',
     iosSymbol: 'pin.fill',
     androidIcon: 'android:btn_star_big_on',
     iconSize: 20,
@@ -62,6 +63,7 @@ const filters: readonly MenuItem[] = [
       {
         identifier: 'priority',
         title: 'Priority',
+        iosDisplayInline: true,
         separatorBefore: true,
         children: [
           {
@@ -133,6 +135,12 @@ export default function AdvancedMenu() {
       <MenuView
         accessibilityLabel={`Filter messages, ${selected.length} selected`}
         menuAlignment={alignment}
+        menuOffsetY={4}
+        androidMenuWidth={310}
+        androidMenuMaxHeight={360}
+        androidMenuCornerRadius={16}
+        androidMenuElevation={10}
+        iosElementSize="large"
         androidDisplayMode={tooltip ? 'tooltip' : 'dialog'}
         menuItems={filters}
         selectedIdentifiers={selected}
