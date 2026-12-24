@@ -44,7 +44,7 @@
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
     "prepare": "bob build",
     "release": "release-it",
-    "test:web": "yarn example expo export -p web --output-dir .expo/web-export && playwright test"
+    "test:web": "EXPO_PUBLIC_MENU_TESTS=1 yarn example expo export -p web --output-dir .expo/web-export && playwright test"
   },
   "keywords": [
     "react-native",

@@ -12,6 +12,7 @@ interface PanelProps {
   label: string;
   title?: string;
   dark: boolean;
+  rtl: boolean;
   fromEnd?: boolean;
   close: () => void;
   back?: () => void;
@@ -117,6 +118,7 @@ export function MenuPanel(props: PanelProps) {
     label,
     title,
     dark,
+    rtl,
     fromEnd,
     close,
     back,
@@ -174,6 +176,32 @@ export function MenuPanel(props: PanelProps) {
     }
   }, [anchor, fromEnd, reduceMotion]);
 
+  useLayoutEffect(() => {
+    const node = panel.current!;
+    // React keys preserve the anchor across selection-only changes. Discard
+    // the stored element as soon as the branch ceases to be usable.
+    if (
+      child &&
+      (!branch?.children?.length || child.node.parentElement !== node)
+    ) {
+      setChild(null);
+    }
+    // A removed or disabled button can drop focus onto the document. Nested
+    // layout effects run first, so the deepest remaining panel gets priority.
+    if (
+      document.activeElement === document.body ||
+      (node.contains(document.activeElement) &&
+        document.activeElement?.matches(':disabled'))
+    ) {
+      setActive(undefined);
+      (
+        node.querySelector<HTMLButtonElement>(
+          'button:enabled:not([data-back])'
+        ) ?? node
+      ).focus();
+    }
+  }, [items, child, branch]);
+
   function enter(item: MenuItem, node: HTMLElement) {
     if (item.disabled) return;
     if (item.children?.length) {
@@ -228,7 +256,7 @@ export function MenuPanel(props: PanelProps) {
           const index = rows.indexOf(
             document.activeElement as HTMLButtonElement
           );
-          const rtl = window.getComputedStyle(node).direction === 'rtl';
+
           switch (event.key) {
             case 'ArrowDown':
               rows[(index + 1) % rows.length]?.focus();
@@ -293,7 +321,13 @@ export function MenuPanel(props: PanelProps) {
               borderBottom: '1px solid #8883',
             }}
           >
-            <svg aria-hidden width="14" height="14" viewBox="0 0 16 16">
+            <svg
+              style={{ transform: rtl ? 'scaleX(-1)' : undefined }}
+              aria-hidden
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+            >
               <path
                 d="M10 3.5L5.5 8l4.5 4.5"
                 stroke="currentColor"
@@ -329,7 +363,15 @@ export function MenuPanel(props: PanelProps) {
                 type="button"
                 tabIndex={-1}
                 disabled={disabled}
-                role={checkable ? 'menuitemcheckbox' : 'menuitem'}
+                role={
+                  !checkable
+                    ? 'menuitem'
+                    : options.selectedIdentifier !== undefined &&
+                        options.selectedIdentifiers === undefined &&
+                        !mixed
+                      ? 'menuitemradio'
+                      : 'menuitemcheckbox'
+                }
                 aria-checked={
                   checkable ? (mixed ? 'mixed' : checked) : undefined
                 }
@@ -412,6 +454,7 @@ export function MenuPanel(props: PanelProps) {
                     height="16"
                     viewBox="0 0 16 16"
                     style={{
+                      transform: rtl ? 'scaleX(-1)' : undefined,
                       opacity: expanded ? 1 : 0.65,
                       color: expanded
                         ? dark
@@ -438,6 +481,7 @@ export function MenuPanel(props: PanelProps) {
       {child && branch?.children?.length ? (
         <MenuPanel
           {...props}
+          key={child.id}
           id={id + '-sub'}
           title={undefined}
           label={branch.title}
