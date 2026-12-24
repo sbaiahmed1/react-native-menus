@@ -134,6 +134,9 @@
     ]
   },
   "release-it": {
+    "hooks": {
+      "after:bump": "node website/src/npm-version.mjs"
+    },
     "git": {
       "commitMessage": "chore: release ${version}",
       "tagName": "v${version}"

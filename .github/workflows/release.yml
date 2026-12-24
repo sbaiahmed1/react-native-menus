@@ -21,6 +21,8 @@ jobs:
     if: github.repository == 'sbaiahmed1/react-native-menus' && github.ref_type == 'branch' && startsWith(github.ref, 'refs/heads/release/') && !github.event.deleted
     runs-on: ubuntu-latest
     environment: npm
+    outputs:
+      stable: ${{ steps.stable.outputs.version }}
     permissions:
       contents: write
       id-token: write
@@ -97,3 +99,49 @@ jobs:
           args=()
           if [[ "$CHANNEL" != latest ]]; then args+=(--prerelease); fi
           gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${args[@]}"
+
+      - name: Identify stable publication
+        id: stable
+        if: env.CHANNEL == 'latest' && !inputs.dry-run
+        run: echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  sync-docs:
+    needs: release
+    if: needs.release.outputs.stable != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Wait for npm latest to reflect the release
+        env:
+          VERSION: ${{ needs.release.outputs.stable }}
+        run: |
+          for attempt in {1..30}; do
+            latest=$(npm view react-native-menus@latest version --prefer-online --fetch-retries=0 --fetch-timeout=10000) || latest=unavailable
+            if [[ "$latest" == "$VERSION" ]]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::npm latest is still $latest. Check the registry before retrying."
+          exit 1
+
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: main
+
+      - name: Update only the stable version link on main
+        env:
+          VERSION: ${{ needs.release.outputs.stable }}
+        run: |
+          node website/src/npm-version.mjs "$VERSION"
+          if git diff --quiet -- README.md; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: link npm v$VERSION" -- README.md
+          git push origin HEAD:main
+
+      # A push using GITHUB_TOKEN does not trigger the Pages push workflow.
+      - name: Redeploy the website from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-website.yml --ref main

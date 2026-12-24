@@ -57,7 +57,7 @@ In an inbox, select **Unread** and **Pinned**, then open **Labels** and choose *
 
 ## Installation
 
-**New in [0.6.0](https://www.npmjs.com/package/react-native-menus/v/0.6.0)** — Web support, nested menus, and multi-select. Try them in the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/).
+**Latest stable release** · [npm v0.6.0](https://www.npmjs.com/package/react-native-menus/v/0.6.0) · Try nested menus and multi-select in the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/).
 
 ```sh
 npm install react-native-menus

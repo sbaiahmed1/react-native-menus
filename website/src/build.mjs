@@ -1,3 +1,4 @@
+import { npmVersion } from './npm-version.mjs';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { resolve } from 'node:path';
@@ -25,6 +26,8 @@ await build({
 });
 const repo = 'https://github.com/sbaiahmed1/react-native-menus';
 const readme = read('../README.md');
+const version = npmVersion(readme);
+const npmLink = `<a href="https://www.npmjs.com/package/react-native-menus/v/${version}">npm v${version}</a>`;
 // Use the README as the single source for the landing page comparison.
 const why = readme
   .slice(
@@ -109,7 +112,9 @@ for (const [id, title, description, body] of [
     'home',
     'React Native Menus',
     'Keep your existing React Native trigger and share one typed menu definition across iOS, Android, and web. Compare Expo UI, Zeego, and @react-native-menu/menu.',
-    read('src/home.html').replace('<!-- why-from-readme -->', whyHtml),
+    read('src/home.html')
+      .replace('<!-- npm-link -->', npmLink)
+      .replace('<!-- why-from-readme -->', whyHtml),
   ],
   [
     'docs',
@@ -149,7 +154,7 @@ ${link('docs', 'Docs')}${link('playground', 'Playground')}
 ${read('src/github.html')}
 <button id="theme" aria-label="Toggle color theme">◐</button></nav></header>
 <main ${id === 'playground' ? 'id="rn-menu-site"><div class="wrap">' : 'class="shell">'}${body}${id === 'playground' ? '</div>' : ''}</main>
-<footer class="shell"><span>© Ahmed Sbai · <a href="${repo}/blob/HEAD/LICENSE">MIT License</a></span><a href="${base}llms.txt">llms.txt</a><a href="${repo}/issues">Issues ↗</a><a href="${repo}/blob/HEAD/CONTRIBUTING.md">Contribute ↗</a></footer>
+<footer class="shell"><span>© Ahmed Sbai · <a href="${repo}/blob/HEAD/LICENSE">MIT License</a></span>${npmLink}<a href="${base}llms.txt">llms.txt</a><a href="${repo}/issues">Issues ↗</a><a href="${repo}/blob/HEAD/CONTRIBUTING.md">Contribute ↗</a></footer>
 </body></html>`
   );
 }

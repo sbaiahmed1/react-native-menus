@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { npmVersion } from './npm-version.mjs';
 import { chromium, expect } from '@playwright/test';
+
+const version = npmVersion(
+  readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+);
+const npmURL = `https://www.npmjs.com/package/react-native-menus/v/${version}`;
+assert.ok(
+  readFileSync(new URL('../llms.txt', import.meta.url), 'utf8').includes(npmURL)
+);
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
@@ -18,6 +28,15 @@ try {
       await page.goto(
         new URL('../' + route + 'index.html', import.meta.url).href
       );
+      const npmLink = page
+        .locator('footer')
+        .getByRole('link', { name: `npm v${version}` });
+      await expect(npmLink).toHaveAttribute('href', npmURL);
+      if (route === '')
+        await expect(page.locator('.availability a')).toHaveAttribute(
+          'href',
+          npmURL
+        );
       const trigger = page.locator('.web-example [role=button]');
       await expect(trigger).toBeVisible();
       for (const dark of [true, false]) {
