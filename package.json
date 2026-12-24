@@ -1,7 +1,7 @@
 {
   "name": "react-native-menus",
   "version": "0.5.1",
-  "description": "Menus for React Native on iOS, Android and web",
+  "description": "A typed React Native menu component for iOS, Android, and web. Build context menus, single- and multi-select pickers, and nested menus with one API.",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
   "exports": {
@@ -48,9 +48,20 @@
   },
   "keywords": [
     "react-native",
+    "react-native-menu",
+    "react-native-web",
+    "context-menu",
+    "dropdown-menu",
+    "select-dropdown",
+    "multi-select",
+    "nested-menus",
+    "typescript",
+    "expo",
     "ios",
     "android",
-    "react-native-web"
+    "web",
+    "ios-menu",
+    "android-menu"
   ],
   "repository": {
     "type": "git",
