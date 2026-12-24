@@ -1,6 +1,6 @@
 {
   "name": "react-native-menus",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "A typed React Native menu component for iOS, Android, and web. Build context menus, single- and multi-select pickers, and nested menus with one API.",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
