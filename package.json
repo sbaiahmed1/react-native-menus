@@ -61,7 +61,7 @@
   "bugs": {
     "url": "https://github.com/sbaiahmed1/react-native-menus/issues"
   },
-  "homepage": "https://github.com/sbaiahmed1/react-native-menus#readme",
+  "homepage": "https://sbaiahmed1.github.io/react-native-menus/",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
