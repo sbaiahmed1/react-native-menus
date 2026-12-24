@@ -116,10 +116,17 @@ test('the styled trigger opens inside its modal and mirrors RTL icons', async ({
   await page.goto('/?fixture');
   await page.getByText('Show dialog').click();
   const dialog = page.getByRole('dialog');
+  await dialog.evaluate((element) => {
+    element.style.transform = 'translate(-40px, -50px) scale(0.9)';
+  });
   const trigger = dialog.getByRole('button', { name: 'Options' });
   await expect(trigger).toHaveCSS('height', '90px');
   await trigger.click({ position: { x: 4, y: 80 } });
   await expect(dialog.getByTestId('remove')).toBeFocused();
+  const control = await trigger.boundingBox();
+  const popup = await dialog.getByRole('menu').boundingBox();
+  expect(popup!.y).toBeCloseTo(control!.y + control!.height + 4, 0);
+  expect(popup!.x + popup!.width).toBeCloseTo(control!.x + control!.width, 0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
   await expect(dialog.getByTestId('hide')).toBeFocused();

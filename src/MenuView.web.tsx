@@ -12,6 +12,9 @@ import type { MenuViewProps, NativeRef } from './index';
 import { createItemState } from './menuItems';
 import { MenuPanel } from './MenuPanel.web';
 
+const useBrowserLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 // React Native Web forwards DOM events and its host ref on the styled View.
 const Trigger = View as unknown as React.ComponentType<
   Omit<React.ComponentPropsWithRef<'div'>, 'style'> &
@@ -65,7 +68,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
 
     // Only notify for committed visibility changes. Batched open/close calls
     // can cancel each other without ever mounting a panel.
-    useLayoutEffect(() => {
+    useBrowserLayoutEffect(() => {
       if (inactive && requested) setAnchor(null);
       if (presented.current === !!anchor) return;
       presented.current = !!anchor;

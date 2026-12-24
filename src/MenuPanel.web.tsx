@@ -148,6 +148,16 @@ export function MenuPanel(props: PanelProps) {
 
   useLayoutEffect(() => {
     const node = panel.current!;
+    // Keep the panel inside the modal's focus boundary while escaping any
+    // transform or clipping that would change its fixed positioning.
+    if (
+      node.closest('dialog[open]') &&
+      typeof node.showPopover === 'function' &&
+      !node.matches(':popover-open')
+    ) {
+      node.popover = 'manual';
+      node.showPopover();
+    }
     const update = () => position(node, anchor, nested, options);
     update();
     const observer = new ResizeObserver(update);
@@ -232,6 +242,9 @@ export function MenuPanel(props: PanelProps) {
         tabIndex={-1}
         style={{
           position: 'fixed',
+          inset: 'auto',
+          margin: 0,
+          border: 0,
           zIndex: 2147483647,
           boxSizing: 'border-box',
           overflowY: 'auto',
