@@ -569,6 +569,8 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 - (void)layoutSubviews
 {
     [super layoutSubviews];
+    // UIKit controls may resolve direction from the app instead of the React subtree.
+    _menuButton.semanticContentAttribute = self.semanticContentAttribute;
     // Re-resolve rather than only re-framing: the child-content fallback depends on text
     // that React Native lays out asynchronously, so at updateProps time it is often still
     // empty and the trigger would keep a nil label.

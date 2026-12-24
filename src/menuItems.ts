@@ -36,9 +36,16 @@ export function flattenMenuItems(
       (selectedIdentifier !== undefined ? [selectedIdentifier] : [])
   );
   const result: NativeMenuItem[] = [];
+  const seen = __DEV__ ? new Set<string>() : undefined;
 
   function append(level: readonly MenuItem[], parent: number) {
     for (const { children, state, ...item } of level) {
+      if (seen?.has(item.identifier)) {
+        console.warn(
+          `[react-native-menus] Duplicate identifier "${item.identifier}". Use a unique identifier for every row, including nested items.`
+        );
+      }
+      seen?.add(item.identifier);
       const submenu = !!children?.length;
       const index = result.push({
         ...item,
