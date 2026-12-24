@@ -1,0 +1,61 @@
+import { useRef, useState } from 'react';
+import { Text } from 'react-native';
+import { MenuView, type NativeRef } from 'react-native-menus';
+
+const triggerStyle = { height: 90, padding: 20 };
+const remove = { identifier: 'remove', title: 'Remove this row' };
+const branch = {
+  identifier: 'branch',
+  title: 'Group',
+  children: [{ identifier: 'hide', title: 'Hide group' }],
+};
+const restore = { identifier: 'restore', title: 'Restore rows' };
+
+export default function MenuFixture() {
+  const retained = useRef<NativeRef | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [disabled, setDisabled] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [events, setEvents] = useState('');
+  return (
+    <>
+      <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
+      <dialog ref={dialog} dir="rtl">
+        <button onClick={() => setDisabled(!disabled)}>Toggle disabled</button>
+        <button onClick={() => retained.current?.open()}>Open retained</button>
+        <button
+          onClick={() => {
+            retained.current?.open();
+            retained.current?.close();
+          }}
+        >
+          Open and close
+        </button>
+        <MenuView
+          ref={(value) => {
+            retained.current ??= value;
+          }}
+          disabled={disabled}
+          style={triggerStyle}
+          accessibilityLabel="Options"
+          menuItems={[remove, branch, restore].filter(
+            (item) => !hidden.includes(item.identifier)
+          )}
+          keepOpenOnSelect
+          onMenuOpen={() => setEvents((value) => value + 'open ')}
+          onMenuClose={() => setEvents((value) => value + 'close ')}
+          onMenuSelect={({ nativeEvent: { identifier } }) =>
+            setHidden((previous) =>
+              identifier === 'restore'
+                ? []
+                : [...previous, identifier === 'hide' ? 'branch' : identifier]
+            )
+          }
+        >
+          <Text>Options</Text>
+        </MenuView>
+        <output>{events}</output>
+      </dialog>
+    </>
+  );
+}

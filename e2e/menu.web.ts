@@ -13,6 +13,7 @@ test('controlled selection, refs and focus restoration', async ({ page }) => {
   await expect(trigger).toBeFocused();
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByTestId('dark')).toBeChecked();
+  await expect(page.getByTestId('dark')).toHaveRole('menuitemradio');
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await trigger.click();
@@ -31,6 +32,7 @@ test('mixed state, deep submenus and keep-open overrides', async ({ page }) => {
   );
   await page.getByTestId('unread').click();
   await expect(page.getByTestId('unread')).toBeChecked();
+  await expect(page.getByTestId('unread')).toHaveRole('menuitemcheckbox');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('work')).toBeFocused();
@@ -106,4 +108,63 @@ test('hover opens a separated submenu and keeps it open across the gap', async (
   await expect(page.getByTestId('personal')).toBeFocused();
   await page.getByTestId('done').hover();
   await expect(submenu).toBeHidden();
+});
+
+test('the styled trigger opens inside its modal and mirrors RTL icons', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByText('Show dialog').click();
+  const dialog = page.getByRole('dialog');
+  const trigger = dialog.getByRole('button', { name: 'Options' });
+  await expect(trigger).toHaveCSS('height', '90px');
+  await trigger.click({ position: { x: 4, y: 80 } });
+  await expect(dialog.getByTestId('remove')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialog.getByTestId('hide')).toBeFocused();
+  for (const button of [
+    dialog.getByTestId('branch'),
+    dialog.getByRole('menuitem', { name: 'Back from Group' }),
+  ]) {
+    await expect(button.locator('svg')).toHaveCSS(
+      'transform',
+      'matrix(-1, 0, 0, 1, 0, 0)'
+    );
+  }
+});
+
+test('keep-open updates recover focus without resurrecting removed submenus', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByText('Show dialog').click();
+  await page.getByText('Open retained').click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('branch')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('hide')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('restore')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('branch')).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  await expect(page.getByTestId('restore')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('output')).toHaveText('open close');
+});
+
+test('retained refs honor disabled and callbacks track committed visibility', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByText('Show dialog').click();
+  await page.getByText('Open and close').click();
+  await expect(page.locator('output')).toBeEmpty();
+  await page.getByText('Toggle disabled').click();
+  await page.getByText('Open retained').click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.locator('output')).toBeEmpty();
 });

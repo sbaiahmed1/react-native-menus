@@ -44,9 +44,9 @@ Or run `yarn add react-native-menus`. On iOS and Android the library uses Fabric
 
 ### React Native Web
 
-Use the same `react-native-menus` import and props on all three platforms. Expo Web selects the browser entry automatically. For a custom bundler, alias `react-native` to `react-native-web` and enable the `browser` export condition for both client and server builds. The trigger renders on the server. Opening a menu mounts it in a portal under the document body.
+Use the same `react-native-menus` import and props on all three platforms. Expo Web selects the browser entry automatically. For a custom bundler, alias `react-native` to `react-native-web` and enable the `browser` export condition for both client and server builds. The trigger renders on the server. Opening a menu mounts it in a portal inside the nearest open HTML dialog or, otherwise, under the document body.
 
-Click the trigger or press Enter, Space or an arrow key to open it. With `activationMode="longPress"`, hold for half a second or right-click. Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
+Click the trigger or press Enter, Space, Arrow Up or Arrow Down to open it. With `activationMode="longPress"`, hold for half a second or right-click. Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
 
 Web supports controlled selection, mixed states, nested menus, `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, inline sections, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
 

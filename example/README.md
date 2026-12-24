@@ -6,8 +6,7 @@ Try the menus in a browser or an [Expo](https://docs.expo.dev/) development buil
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
 
-> **This app cannot run in Expo Go.** `react-native-menus` ships custom Fabric native code, so it
-> needs a development build. The commands below produce one.
+> **iOS and Android require a development build.** Expo Go does not include the native Fabric component. The web example runs directly in a browser.
 
 ## Running
 
