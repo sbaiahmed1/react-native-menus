@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { MenuView, type MenuItem, type NativeRef } from 'react-native-menus';
 import AdvancedMenu from './AdvancedMenu';
+import Inbox from './Inbox';
 
 const choices = [
   {
@@ -258,6 +259,10 @@ export default function App() {
           </View>
         </View>
         <AdvancedMenu />
+        <Text accessibilityRole="header" style={styles.heading}>
+          Tap to read, hold for actions
+        </Text>
+        <Inbox />
         <Text accessibilityRole="header" style={styles.heading}>
           Single selection
         </Text>

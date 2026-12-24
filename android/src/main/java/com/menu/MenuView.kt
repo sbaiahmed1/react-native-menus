@@ -58,6 +58,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private var uncheckedColor: String = "#8E8E93" // Default iOS gray
     private var textColor: String? = null
     private var longPress = false
+    var hasPrimaryPress = false
     private var disabled: Boolean = false
     private var androidDisplayMode: String? = "dialog"
     private var accessibilityLabelProp: String? = null
@@ -93,13 +94,16 @@ class MenuView(context: Context) : FrameLayout(context) {
             info.isClickable = !disabled
             info.contentDescription = resolveAccessibilityLabel()
 
-            val hint = menuAccessibilityHint ?: DEFAULT_MENU_HINT
-            info.addAction(
-                AccessibilityNodeInfo.AccessibilityAction(
-                    AccessibilityNodeInfo.ACTION_CLICK,
-                    hint
+            if (!disabled) {
+                // Leave the standard click available to activate the row.
+                val menuAction = if (hasPrimaryPress) AccessibilityNodeInfo.ACTION_LONG_CLICK
+                    else AccessibilityNodeInfo.ACTION_CLICK
+                info.addAction(
+                    AccessibilityNodeInfo.AccessibilityAction(
+                        menuAction, menuAccessibilityHint ?: DEFAULT_MENU_HINT
+                    )
                 )
-            )
+            }
 
             // Expose the open/closed state so TalkBack can announce and drive it.
             if (isMenuShowing()) {
@@ -110,8 +114,10 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            if (action == AccessibilityNodeInfo.ACTION_CLICK && hasPrimaryPress) return performClick()
             return when (action) {
                 AccessibilityNodeInfo.ACTION_CLICK, AccessibilityNodeInfo.ACTION_EXPAND -> {
+                    if (disabled || menuItems.isEmpty()) return false
                     open()
                     true
                 }
@@ -312,9 +318,10 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     override fun performClick(): Boolean {
-        if (longPress || disabled) return false
+        if (disabled || isMenuShowing() || menuItems.isEmpty()) return false
+        if (longPress && !hasPrimaryPress) return false
         super.performClick()
-        showMenu()
+        if (longPress) sendMenuEvent("onPrimaryPress") else showMenu()
         return true
     }
 

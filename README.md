@@ -17,6 +17,7 @@
   <a href="#installation">Install</a> ·
   <a href="#react-native-web">Web setup</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#tap-and-hold">Tap and hold</a> ·
   <a href="#inbox-filters">Inbox filters</a> ·
   <a href="#api-reference">API</a> ·
   <a href="#accessibility-and-testing">Accessibility</a> ·
@@ -83,7 +84,9 @@ React Native autolinks `ReactNativeMenus` and generates Fabric headers for `Menu
 
 Use the same `react-native-menus` import and props on all three platforms. Expo Web selects the browser entry automatically. For a custom bundler, alias `react-native` to `react-native-web` and enable the `browser` export condition for both client and server builds. The trigger renders on the server. Opening a menu mounts it in a portal inside the nearest open HTML dialog or, otherwise, under the document body.
 
-Click the trigger or press Enter, Space, Arrow Up or Arrow Down to open it. With `activationMode="longPress"`, hold for half a second or right-click. Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
+By default, click the trigger or press Enter, Space, Arrow Up or Arrow Down to open it. With `activationMode="longPress"`, hold for half a second, right-click or press Shift+F10 to open the menu. Adding [`onPrimaryPress`](#tap-and-hold) assigns clicks, Enter and Space to the primary action. Arrow Up and Arrow Down still open the menu.
+
+Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
 
 Web supports controlled selection, mixed states, nested menus, `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, inline sections, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
 
@@ -120,7 +123,38 @@ export function SortMenu() {
 }
 ```
 
-For one-off actions like **Reply** or **Archive**, omit `selectedIdentifier` and handle the action in `onMenuSelect`. Set `activationMode="longPress"` to open on touch and hold. A short tap then does nothing.
+For one-off actions like **Reply** or **Archive**, omit `selectedIdentifier` and handle the action in `onMenuSelect`.
+
+## Tap and hold
+
+Tap an inbox row to read it. Hold the same row for **Reply** and **Archive**. Set `activationMode="longPress"` and put `onPrimaryPress` on `MenuView` itself. Use ordinary content for the child so the trigger handles both gestures.
+
+```tsx
+import { Text } from 'react-native';
+import { MenuView } from 'react-native-menus';
+
+export function MessageRow() {
+  return (
+    <MenuView
+      activationMode="longPress"
+      onPrimaryPress={() => console.log('Read message')}
+      menuItems={[
+        { identifier: 'reply', title: 'Reply' },
+        { identifier: 'archive', title: 'Archive' },
+      ]}
+      onMenuSelect={({ nativeEvent }) => console.log(nativeEvent.identifier)}
+    >
+      <Text style={{ padding: 16 }}>Weekend plans</Text>
+    </MenuView>
+  );
+}
+```
+
+A short tap runs only `onPrimaryPress`. Holding, choosing an action, dismissing the menu or calling `ref.open()` never runs it. Scrolling before the hold completes cancels the gesture. Omit the callback to ignore short taps in long-press mode. The default `press` mode always uses a tap to open the menu.
+
+When testing on iOS, wait for `onMenuClose` before tapping the row again. UIKit can still intercept touches during the dismissal animation.
+
+Rebuild native apps after upgrading to a package that includes `onPrimaryPress`. [Try tap and hold](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inbox) or [see the scrolling inbox example](example/src/Inbox.tsx).
 
 ## Inbox filters
 
@@ -221,8 +255,9 @@ export function Actions() {
 | `keepOpenOnSelect` | Keep the menu open after a selection. Defaults to `false`. |
 | `hapticFeedback` | `none` (default) or `selection` for extra feedback on leaf actions. |
 | `hapticOnOpen` | Add feedback once on presentation, independent of selection. Defaults to `false`. Platform gestures may already provide their own feedback. |
-| `activationMode` | `press` (default) or `longPress`. |
-| `disabled` | Block touch and programmatic opening. Defaults to `false`. |
+| `activationMode` | `press` (default) opens the menu on tap. `longPress` opens it on hold. |
+| `onPrimaryPress` | Optional `() => void` for short taps in `longPress` mode. Requires an enabled trigger with at least one menu item. |
+| `disabled` | Block the primary action and menu opening, including programmatic opening. Defaults to `false`. |
 | `title` | Optional menu heading. |
 | `iosElementSize` | Preferred UIKit row size on iOS 16+. Choose `auto`, `small`, `medium`, or `large`. |
 | `menuOffsetX` / `menuOffsetY` | Shift the anchor right or down by a signed number of points or dp. Screen edges can limit placement. |
@@ -270,6 +305,8 @@ Pass a `useRef<NativeRef>(null)` to `MenuView`. Call `ref.current?.open()` to pr
 ## Accessibility and testing
 
 The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLabel` explicitly when the trigger combines several pieces of information. Otherwise the trigger uses the label or title of the sole checked leaf, including one set with `state="on"`. With zero or multiple checked items, it falls back to the menu title and then the trigger’s text.
+
+With `onPrimaryPress` in long-press mode, name the row for its primary action. Screen reader activation runs that action. TalkBack exposes long-click and expand actions for the menu. VoiceOver users can double-tap and hold, or choose **Open menu** from the Actions rotor when [programmatic opening](#programmatic-control) is available. On web, use Shift+F10, Arrow Up or Arrow Down for the menu. Use `menuAccessibilityHint` to customize the menu instructions.
 
 The default minimum hit area is 44 pt on iOS and 48 dp on Android. Android dialogs move accessibility focus into the menu and return it to the trigger on dismissal. Keep item titles meaningful even when you supply a custom label because UIKit's handling of item labels can vary.
 

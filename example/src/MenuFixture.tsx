@@ -15,6 +15,7 @@ export default function MenuFixture() {
   const retained = useRef<NativeRef | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [disabled, setDisabled] = useState(false);
+  const [hold, setHold] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [events, setEvents] = useState('');
   return (
@@ -22,6 +23,7 @@ export default function MenuFixture() {
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
       <dialog ref={dialog} dir="rtl">
         <button onClick={() => setDisabled(!disabled)}>Toggle disabled</button>
+        <button onClick={() => setHold(!hold)}>Toggle long press</button>
         <button onClick={() => retained.current?.open()}>Open retained</button>
         <button
           onClick={() => {
@@ -36,6 +38,8 @@ export default function MenuFixture() {
             retained.current ??= value;
           }}
           disabled={disabled}
+          activationMode={hold ? 'longPress' : 'press'}
+          onPrimaryPress={() => setEvents((value) => value + 'primary ')}
           style={triggerStyle}
           accessibilityLabel="Options"
           menuItems={[remove, branch, restore].filter(

@@ -38,8 +38,15 @@ export { asSFSymbol, isLikelySFSymbol, CommonSFSymbols } from './sf-symbols';
 export interface MenuViewProps
   extends Omit<
     NativeMenuViewProps,
-    'children' | 'menuItems' | 'multiple' | 'hasSelectedIdentifier'
+    | 'children'
+    | 'menuItems'
+    | 'multiple'
+    | 'hasSelectedIdentifier'
+    | 'hasPrimaryPress'
+    | 'onPrimaryPress'
   > {
+  /** Short tap in longPress mode. Holding the trigger opens the menu instead. */
+  onPrimaryPress?: () => void;
   menuItems?: readonly MenuItem[];
   /** Controlled multi-selection. Takes precedence over selectedIdentifier. */
   selectedIdentifiers?: readonly string[];
@@ -69,6 +76,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
       selectedIdentifiers,
       selectedIdentifier,
       keepOpenOnSelect,
+      onPrimaryPress,
       ...rest
     } = props;
     const items = React.useMemo(
@@ -86,7 +94,14 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
       () => selectionProps(items, multiple),
       [items, multiple]
     );
-    const nativeProps = { ...rest, menuItems: items, ...selection };
+    const primary = rest.activationMode === 'longPress' && onPrimaryPress;
+    const nativeProps = {
+      ...rest,
+      menuItems: items,
+      ...selection,
+      hasPrimaryPress: !!primary,
+      onPrimaryPress: primary ? () => primary() : undefined,
+    };
     const nativeRef = useRef<MenuViewRef>(null);
 
     useImperativeHandle(

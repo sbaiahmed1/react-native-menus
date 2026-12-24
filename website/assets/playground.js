@@ -111,6 +111,7 @@
       ['read'],
       ['Read', { title: 'Write', state: 'mixed' }, 'Execute'],
     ],
+    ['Tap & hold', 'Weekend plans', 'action', [], ['Reply', 'Archive']],
   ];
   const symbols = {
     Date: 'calendar',
@@ -188,9 +189,10 @@
     flat = [];
     tree = items.map(build);
     props = { ...defaults, keepOpenOnSelect: type === 'multi' };
+    if (presetKeys[i] === 'inbox') props.activationMode = 'longPress';
     stack = [];
     editing = 0;
-    opened = true;
+    opened = !hasPrimaryPress();
     all('.presets button').forEach((b, j) =>
       b.setAttribute('aria-pressed', String(i === j))
     );
@@ -268,7 +270,7 @@
         path(tree);
       } else stack = [];
       reveal = obj === props ? 'top' : obj.identifier;
-      opened = !props.disabled;
+      opened = !props.disabled && (!hasPrimaryPress() || obj !== props);
       render();
     };
     el.onchange = () => {
@@ -350,6 +352,14 @@
     itemControls();
   }
   const quote = JSON.stringify;
+  function hasPrimaryPress() {
+    return (
+      presetKeys[index] === 'inbox' && props.activationMode === 'longPress'
+    );
+  }
+  function readMessage() {
+    feedback.textContent = 'onPrimaryPress · Message opened';
+  }
   function activeSettings() {
     return Object.entries(props).filter(
       ([k, v]) =>
@@ -381,6 +391,8 @@
     const jsx = settings.map(
       ([k, v]) => '      ' + k + (v === true ? '' : '={' + quote(v) + '}')
     );
+    if (hasPrimaryPress())
+      jsx.push("      onPrimaryPress={() => console.log('Message opened')}");
     if (!action)
       jsx.push('      selectedIdentifier' + (multi ? 's' : '') + '={selected}');
     const nl = String.fromCharCode(10);
@@ -475,7 +487,7 @@
     reveal = 'top';
   }
   function render(message) {
-    clearTimeout(timer);
+    cancelHold();
     const dialog = android && props.androidDisplayMode === 'dialog';
     stage.classList.toggle('android', android);
     stage.classList.toggle('dialog', dialog);
@@ -494,13 +506,16 @@
       opened = false;
       const hint = props.disabled
         ? 'Trigger disabled'
-        : props.activationMode === 'longPress'
-          ? 'Hold or right-click to open'
-          : 'Click or press Enter to open';
+        : hasPrimaryPress()
+          ? 'Tap to read · Hold for actions'
+          : props.activationMode === 'longPress'
+            ? 'Hold or right-click to open'
+            : 'Click or press Enter to open';
       feedback.textContent = message || hint;
       showWeb({
         ...Object.fromEntries(activeSettings()),
         menuItems: tree,
+        onPrimaryPress: hasPrimaryPress() ? readMessage : undefined,
         label: triggerLabel,
         selectedIdentifier: mode === 'single' ? chosen[0] : undefined,
         selectedIdentifiers: mode === 'multi' ? chosen : undefined,
@@ -666,11 +681,13 @@
     feedback.textContent = props.disabled
       ? 'Trigger disabled'
       : message ||
-        (props.activationMode === 'longPress'
-          ? 'Hold the trigger to open'
-          : opened
-            ? 'Choose an item'
-            : 'Tap the trigger to open');
+        (opened
+          ? 'Choose an item'
+          : hasPrimaryPress()
+            ? 'Tap to read · Hold for actions'
+            : props.activationMode === 'longPress'
+              ? 'Hold the trigger to open'
+              : 'Tap the trigger to open');
     source();
   }
   function toggle() {
@@ -678,20 +695,58 @@
     opened = !opened;
     render();
   }
+  let suppressClick = false;
+  function cancelHold() {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    suppressClick = true;
+  }
   trigger.onclick = (e) => {
-    if (props.activationMode === 'press' || e.detail === 0) toggle();
+    if (suppressClick && e.detail !== 0) return;
+    if (hasPrimaryPress() && !opened) return readMessage();
+    if (hasPrimaryPress() || props.activationMode === 'press' || !e.detail)
+      toggle();
   };
-  trigger.oncontextmenu = (e) => e.preventDefault();
+  trigger.onkeydown = (e) => {
+    if (e.key === 'Escape') cancelHold();
+    if (!hasPrimaryPress()) return;
+    if (
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'ContextMenu' ||
+      (e.shiftKey && e.key === 'F10')
+    ) {
+      e.preventDefault();
+      if (!opened) toggle();
+      all('.pop button:enabled')
+        .at(e.key === 'ArrowUp' ? -1 : 0)
+        ?.focus();
+    }
+  };
+  trigger.oncontextmenu = (e) => {
+    e.preventDefault();
+    if (hasPrimaryPress() && !props.disabled && !opened) {
+      toggle();
+    }
+  };
   trigger.onpointerdown = (e) => {
+    cancelHold();
+    suppressClick = false;
     if (
       props.activationMode === 'longPress' &&
       e.button === 0 &&
       !props.disabled
-    )
+    ) {
       timer = setTimeout(toggle, 500);
+    }
   };
-  for (const type of ['pointerup', 'pointerleave', 'pointercancel'])
-    trigger.addEventListener(type, () => clearTimeout(timer));
+  trigger.onpointerup = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  for (const type of ['blur', 'pointerleave', 'pointercancel'])
+    trigger.addEventListener(type, cancelHold);
   stage.onclick = (e) => {
     if (
       opened &&
@@ -714,7 +769,7 @@
         android = i === 2;
         reveal = 'top';
         stack = [];
-        opened = !props.disabled;
+        opened = !props.disabled && !hasPrimaryPress();
         controls();
         render();
       })
@@ -726,6 +781,7 @@
     'nested',
     'inline',
     'mixed',
+    'inbox',
   ];
   const params = new URLSearchParams(window.location.search);
   android = params.get('platform') === 'android';
