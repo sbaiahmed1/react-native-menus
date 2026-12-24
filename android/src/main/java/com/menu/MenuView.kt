@@ -471,13 +471,16 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
         val keyboard = host.hasFocus() && !host.isInTouchMode
+        val previousTarget = if (preserveScroll && keyboard) host.findFocus()?.tag else null
         // A second prop transaction can replace a new scroll view before its first layout.
         pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0
         rowUpdates.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
         anchoredMenu?.let { positionPopup(it, host) }
-        if (host.isAttachedToWindow && !preserveScroll) focusFirstAction(host, keyboard)
+        if (host.isAttachedToWindow && (keyboard || !preserveScroll)) {
+            focusMenuAction(host, keyboard, previousTarget)
+        }
     }
 
     private fun menuDismissed() {
@@ -811,6 +814,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                             info.className = Button::class.java.name
                         }
                     }
+                    tag = backHeaderTag
                     isFocusable = true
                     setOnClickListener { navigateBack() }
                 }
@@ -872,8 +876,6 @@ class MenuView(context: Context) : FrameLayout(context) {
             )
         }
         
-        // Exclude the Back header and choose independently of keyboard touch mode.
-        val initialRow = menuItems.indexOfFirst { !it.disabled }.coerceAtLeast(0)
         menuItems.forEachIndexed { index, item ->
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
@@ -915,7 +917,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setMargins(0, 16, 0, 16)
                 }
                 gravity = Gravity.CENTER_VERTICAL
-                if (index == initialRow) tag = initialRowTag
+                tag = item.identifier
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
                 isEnabled = enabled
                 isFocusable = enabled
@@ -1134,11 +1136,17 @@ class MenuView(context: Context) : FrameLayout(context) {
         return scrollView
     }
 
-    private fun focusFirstAction(host: View, keyboard: Boolean) {
+    private fun focusMenuAction(host: ViewGroup, keyboard: Boolean, previousTarget: Any? = null) {
+        // Pick from actions only, independently of touch mode and the Back header.
+        val items = currentItems()
+        val initial = items.firstOrNull { !it.disabled } ?: items.firstOrNull() ?: return
+        val target = previousTarget?.let { host.findViewWithTag<View>(it) }?.takeIf { it.isEnabled }
+            ?: host.findViewWithTag<View>(initial.identifier) ?: return
+        // Restore immediately so another prop transaction can capture the same focused row.
+        val focusedImmediately = keyboard && host.isAttachedToWindow && target.isEnabled && target.requestFocus()
         host.post {
-            if (content !== host || !host.isAttachedToWindow) return@post
-            val target = host.findViewWithTag<View>(initialRowTag) ?: return@post
-            if (keyboard && target.isEnabled) target.requestFocus()
+            if (content !== host || !target.isAttachedToWindow) return@post
+            if (keyboard && !host.isInTouchMode && target.isEnabled && !focusedImmediately) target.requestFocus()
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
             if (manager.isTouchExplorationEnabled) {
                 // Disabled rows can still be read. Keep keyboard focus on enabled actions only.
@@ -1148,7 +1156,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private fun menuOpened() {
-        content?.let { focusFirstAction(it, !isInTouchMode) }
+        content?.let { focusMenuAction(it, !isInTouchMode) }
         if (openHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         sendMenuEvent("onMenuOpen")
     }
@@ -1173,7 +1181,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     companion object {
-        private val initialRowTag = Any()
+        private val backHeaderTag = Any()
         /** WCAG 2.2 minimum target size, in dp. Applied to hit-testing only. */
         private const val MIN_TOUCH_TARGET_DP = 48f
         private const val DEFAULT_MENU_HINT = "Opens a menu"
