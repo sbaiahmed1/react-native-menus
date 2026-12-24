@@ -3,6 +3,7 @@
 Try the menus in a browser or an [Expo](https://docs.expo.dev/) development build.
 
 - **[Inbox filters](src/AdvancedMenu.tsx)** — Select Pinned and Unread together, then open Labels → Priority. Change the alignment or switch between tooltip and dialog on Android.
+- **[Tap to read, hold for actions](src/Inbox.tsx)** — Tap Maya’s message to read it. Hold it and select Reply. The counters should show one read, one menu and one action. Hold Sam’s message and dismiss the menu to check that the read count stays at one. On Android, Maya’s row opens a dialog and Sam’s opens a tooltip.
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
 
@@ -52,4 +53,4 @@ publishing or linking step required. Metro is configured for the monorepo in
 
 ## Web tests
 
-From the repository root, run `yarn playwright install chromium` once, then `yarn test:web`. The suite exports the Expo app, serves it locally with Python 3 and tests keyboard, mouse and touch input.
+From the repository root, run `yarn playwright install chromium` once, then `yarn test:web`. The suite exports the Expo app, serves it locally with Python 3 and tests keyboard, mouse and touch input. To use an existing Chrome installation, run `PLAYWRIGHT_CHANNEL=chrome yarn test:web`.

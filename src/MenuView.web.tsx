@@ -37,7 +37,13 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
     } = props;
     const trigger = useRef<HTMLDivElement>(null);
     const popup = useRef<HTMLDivElement>(null);
-    const timer = useRef<number | undefined>(undefined);
+    const pointer = useRef<{
+      id: number;
+      x: number;
+      y: number;
+      finish: () => void;
+    } | null>(null);
+    const suppressClick = useRef(false);
     const [requested, setAnchor] = useState<HTMLElement | null>(null);
     const presented = useRef(false);
     const last = useRef(false);
@@ -47,20 +53,28 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
       (themeVariant === 'system' || !themeVariant ? scheme : themeVariant) ===
       'dark';
     const hold = activationMode === 'longPress';
+    const primary = hold ? props.onPrimaryPress : undefined;
     const inactive = disabled || !menuItems?.length;
 
     const anchor = inactive ? null : requested;
-    const hint = props.menuAccessibilityHint ?? props.accessibilityHint;
+    const hint =
+      props.menuAccessibilityHint ??
+      props.accessibilityHint ??
+      (primary
+        ? 'Hold, right-click or press Shift+F10 for menu actions'
+        : undefined);
     const rtl = anchor && window.getComputedStyle(anchor).direction === 'rtl';
 
     function open(fromEnd = false) {
       // Retained imperative handles must check the current trigger.
       const node = trigger.current;
       if (!node || node.getAttribute('aria-disabled') === 'true') return;
+      cancelHold();
       if (!presented.current) last.current = fromEnd;
       setAnchor(node);
     }
     function close(restore = true) {
+      cancelHold();
       setAnchor(null);
       if (restore && presented.current)
         trigger.current?.focus({ preventScroll: true });
@@ -83,9 +97,13 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
       close: () => close(),
     }));
     function cancelHold() {
-      window.clearTimeout(timer.current);
+      if (!pointer.current) return;
+      // Browsers can still generate a click after a drag or a long press.
+      // A fresh pointerdown starts an independent gesture, even after dismissal.
+      suppressClick.current = true;
+      pointer.current.finish();
     }
-    useEffect(() => cancelHold, [inactive, hold]);
+    useBrowserLayoutEffect(() => cancelHold, [inactive, hold]);
     useEffect(() => {
       if (!anchor) return;
       function outside(event: Event) {
@@ -117,17 +135,37 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
           aria-label={props.accessibilityLabel}
           aria-describedby={hint ? id + '-hint' : undefined}
           aria-haspopup="menu"
+          aria-keyshortcuts={primary ? 'Shift+F10' : undefined}
           aria-controls={anchor ? id : undefined}
           aria-expanded={!!anchor}
           aria-disabled={!!inactive}
+          onBlur={cancelHold}
           onClick={(event) => {
-            if (!hold || event.detail === 0) {
-              if (presented.current) close();
-              else open();
+            if (inactive) return;
+            if (
+              event.detail !== 0 &&
+              (suppressClick.current || (hold && !primary))
+            ) {
+              return;
             }
+            if (presented.current) close();
+            else if (primary) primary();
+            else open();
           }}
           onKeyDown={(event) => {
-            if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+            const activate = event.key === 'Enter' || event.key === ' ';
+            if (activate && primary) {
+              event.preventDefault();
+              cancelHold();
+              if (!inactive && !event.repeat && !presented.current) primary();
+            } else if (
+              activate ||
+              event.key === 'ArrowDown' ||
+              event.key === 'ArrowUp' ||
+              (hold &&
+                (event.key === 'ContextMenu' ||
+                  (event.shiftKey && event.key === 'F10')))
+            ) {
               event.preventDefault();
               open(event.key === 'ArrowUp');
             } else if (event.key === 'Escape') close();
@@ -135,19 +173,45 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
           onContextMenu={(event) => {
             if (hold && !inactive) {
               event.preventDefault();
-              cancelHold();
               open();
             }
           }}
           onPointerDown={(event) => {
-            if (hold && !inactive && event.button === 0) {
+            cancelHold();
+            if (!event.isPrimary || event.button !== 0) return;
+            suppressClick.current = false;
+            if (!hold || inactive) return;
+            const timer = window.setTimeout(() => open(), 500);
+            pointer.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+              finish() {
+                window.clearTimeout(timer);
+                pointer.current = null;
+                window.removeEventListener('blur', cancelHold);
+                document.removeEventListener('scroll', cancelHold, true);
+              },
+            };
+            window.addEventListener('blur', cancelHold);
+            document.addEventListener('scroll', cancelHold, true);
+          }}
+          onPointerMove={(event) => {
+            const start = pointer.current;
+            if (
+              start &&
+              start.id === event.pointerId &&
+              Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10
+            ) {
               cancelHold();
-              timer.current = window.setTimeout(() => open(), 500);
             }
           }}
           onPointerLeave={cancelHold}
           onPointerCancel={cancelHold}
-          onPointerUp={cancelHold}
+          onPointerUp={(event) => {
+            if (pointer.current?.id === event.pointerId)
+              pointer.current.finish();
+          }}
         >
           {children}
         </Trigger>

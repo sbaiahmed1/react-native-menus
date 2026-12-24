@@ -99,6 +99,9 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.setActivationMode(mode)
     }
 
+    @ReactProp(name = "hasPrimaryPress")
+    fun setHasPrimaryPress(view: MenuView, value: Boolean) { view.hasPrimaryPress = value }
+
     @ReactProp(name = "androidDisplayMode")
     fun setAndroidDisplayMode(view: MenuView, androidDisplayMode: String?) {
         view.setAndroidDisplayMode(androidDisplayMode)
@@ -132,6 +135,7 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
     }
 
     override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> = mapOf(
+        "onPrimaryPress" to mapOf("registrationName" to "onPrimaryPress"),
         "onMenuOpen" to mapOf("registrationName" to "onMenuOpen"),
         "onMenuClose" to mapOf("registrationName" to "onMenuClose")
     )

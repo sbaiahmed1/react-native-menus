@@ -67,6 +67,30 @@ test('context activation, disabled items and outside dismissal', async ({
 
 test.describe('touch', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 560 } });
+  test('a touch tap reads a message and a hold opens only its menu', async ({
+    page,
+  }) => {
+    const row = page.getByTestId('message-trip');
+    const counts = page.getByTestId('message-counts');
+    await row.tap();
+    await expect(counts).toHaveText('Reads 1 · Menus 0 · Actions 0');
+    const box = (await row.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + 24, y: box.y + 24 }],
+    });
+    await expect(page.getByRole('menu')).toBeVisible();
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await page.getByTestId('archive').tap();
+    await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 1');
+    await row.tap();
+    await expect(counts).toHaveText('Reads 2 · Menus 1 · Actions 1');
+  });
+
   test('submenus fit on small screens and provide a way back', async ({
     page,
   }) => {
@@ -78,6 +102,117 @@ test.describe('touch', () => {
     await expect(menu).toHaveCount(0);
     await expect(page.getByTestId('labels')).toBeFocused();
   });
+});
+
+test('one row handles clicks, holds, context clicks and dismissal independently', async ({
+  page,
+}) => {
+  const row = page.getByTestId('message-trip');
+  const counts = page.getByTestId('message-counts');
+  await row.click();
+  await expect(page.getByTestId('message-preview')).toContainText('trailhead');
+  await expect(counts).toHaveText('Reads 1 · Menus 0 · Actions 0');
+  await row.click({ delay: 650 });
+  await expect(page.getByTestId('reply')).toBeFocused();
+  await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 0');
+  await page.getByTestId('reply').click();
+  await expect(page.getByTestId('message-preview')).toHaveText(
+    'Reply · Weekend plans'
+  );
+  await row.click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.mouse.click(1, 1);
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(counts).toHaveText('Reads 1 · Menus 2 · Actions 1');
+  await row.click();
+  await expect(counts).toHaveText('Reads 2 · Menus 2 · Actions 1');
+});
+
+test('keyboard and assistive activation keep both actions reachable', async ({
+  page,
+}) => {
+  const row = page.getByTestId('message-photos');
+  await expect(row).toHaveAccessibleDescription(/Shift\+F10/);
+  await row.press('Enter');
+  await row.press('Space');
+  await row.evaluate((node: HTMLElement) => node.click());
+  await expect(page.getByTestId('message-preview')).toContainText('album');
+  for (const [key, item] of [
+    ['ArrowDown', 'reply'],
+    ['ArrowUp', 'archive'],
+    ['Shift+F10', 'reply'],
+    ['ContextMenu', 'reply'],
+  ] as const) {
+    await row.press(key);
+    await expect(page.getByTestId(item)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(row).toBeFocused();
+  }
+  await expect(page.getByTestId('message-counts')).toHaveText(
+    'Reads 3 · Menus 4 · Actions 0'
+  );
+});
+
+test('dismissing before release consumes only the click from that hold', async ({
+  page,
+}) => {
+  const row = page.getByTestId('message-trip');
+  await row.hover();
+  await page.mouse.down();
+  await expect(page.getByTestId('reply')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await page.mouse.up();
+  const counts = page.getByTestId('message-counts');
+  await expect(counts).toHaveText('Reads 0 · Menus 1 · Actions 0');
+  await row.click();
+  await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 0');
+});
+
+test('cancelling a pending hold also cancels its click', async ({ page }) => {
+  const row = page.getByTestId('message-trip');
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  await page.clock.install();
+  for (const kind of ['drag', 'scroll', 'pointercancel', 'Escape', 'Tab']) {
+    await page.mouse.move(box.x + 20, box.y + 20);
+    await page.mouse.down();
+    if (kind === 'drag') await page.mouse.move(box.x + 50, box.y + 20);
+    else if (kind === 'Escape' || kind === 'Tab')
+      await page.keyboard.press(kind);
+    else await row.dispatchEvent(kind);
+    await page.clock.fastForward(650);
+    await page.mouse.up();
+    await expect(page.getByTestId('message-counts'), kind).toHaveText(
+      'Reads 0 · Menus 0 · Actions 0'
+    );
+  }
+  await row.click();
+  await expect(page.getByTestId('message-counts')).toHaveText(
+    'Reads 1 · Menus 0 · Actions 0'
+  );
+});
+
+test('press mode, ref commands and disabled triggers never invoke the primary action', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByText('Show dialog').click();
+  const trigger = page.getByRole('button', { name: 'Options' });
+  await trigger.click();
+  await page.keyboard.press('Escape');
+  await page.getByText('Toggle long press').click();
+  await page.getByText('Open retained').click();
+  await expect(page.getByTestId('remove')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await trigger.click();
+  await page.getByText('Toggle disabled').click();
+  await trigger.click({ force: true });
+  await trigger.dispatchEvent('keydown', { key: 'Enter' });
+  await page.getByText('Open retained').click();
+  await expect(page.locator('output')).toHaveText(
+    'open close open close primary'
+  );
 });
 
 test('holding opens once and delivers the selected title', async ({ page }) => {

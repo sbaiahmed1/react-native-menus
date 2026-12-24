@@ -88,6 +88,46 @@ try {
           await page.getByRole('button', { name: 'Web', exact: true }).click();
         }
       }
+      if (route === 'playground/') {
+        await page.getByRole('button', { name: 'Tap & hold' }).click();
+        await expect(page.locator('.sample')).toContainText('onPrimaryPress');
+        await trigger.click();
+        await expect(page.locator('.feedback')).toContainText('Message opened');
+        await trigger.click({ delay: 650 });
+        await page.getByTestId('reply').click();
+        await expect(page.locator('.feedback')).toContainText(
+          'onMenuSelect · reply'
+        );
+        await page.locator('[name=activationMode]').selectOption('press');
+        await expect(page.locator('.sample')).not.toContainText(
+          'onPrimaryPress'
+        );
+        await trigger.click();
+        await expect(page.getByTestId('reply')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.locator('[name=activationMode]').selectOption('longPress');
+        for (const name of ['iOS', 'Android']) {
+          await page.getByRole('button', { name, exact: true }).click();
+          const simulated = page.locator('.stage .trigger');
+          await simulated.click();
+          await expect(page.locator('.feedback')).toContainText(
+            'Message opened'
+          );
+          await simulated.click({ delay: 650 });
+          await page.locator('.pop').getByText('Archive').click();
+          await expect(page.locator('.feedback')).toContainText(
+            'onMenuSelect · archive'
+          );
+          await simulated.press('Shift+F10');
+          await expect(page.locator('.pop')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(simulated).toBeFocused();
+          const disabled = page.locator('.fields [name=disabled]');
+          await disabled.check();
+          await disabled.uncheck();
+          await expect(page.locator('.pop')).toBeHidden();
+        }
+      }
       console.log(
         route || 'home',
         mobile ? 'mobile' : 'desktop',

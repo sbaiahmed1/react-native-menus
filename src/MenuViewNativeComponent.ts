@@ -95,6 +95,9 @@ export interface NativeProps extends ViewProps {
   hapticFeedback?: WithDefault<'none' | 'selection', 'none'>;
   hapticOnOpen?: boolean;
   activationMode?: WithDefault<'press' | 'longPress', 'press'>;
+  /** Fabric event listeners aren't available as props to the native trigger. */
+  hasPrimaryPress?: boolean;
+  onPrimaryPress?: DirectEventHandler<null>;
   onMenuOpen?: DirectEventHandler<null>;
   onMenuClose?: DirectEventHandler<null>;
   onMenuSelect?: BubblingEventHandler<MenuSelectEvent>;

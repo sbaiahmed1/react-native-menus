@@ -80,6 +80,7 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     UIColor *_checkedColor;
     UIColor *_uncheckedColor;
     BOOL _longPress;
+    BOOL _hasPrimaryPress;
     NSHashTable<UIView *> *_disabledViews;
     BOOL _disabled;
     NSString *_accessibilityLabelProp;
@@ -148,6 +149,7 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     [self disableUserInteractionRecursively:childView];
     _menuButton = [RNMenusButton buttonWithType:UIButtonTypeCustom];
     _menuButton.showsMenuAsPrimaryAction = !_longPress;
+    [_menuButton addTarget:self action:@selector(primaryPress:) forControlEvents:UIControlEventPrimaryActionTriggered];
     _menuButton.translatesAutoresizingMaskIntoConstraints = NO;
     __weak MenuView *weakSelf = self;
     _menuButton.visibilityChanged = ^(BOOL visible) {
@@ -162,6 +164,19 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     ]];
     [self updateMenu];
     [self updateAccessibility];
+}
+
+- (BOOL)sendPrimaryPress
+{
+    if (!_hasPrimaryPress || _disabled || _menuVisible || !_menuButton.menu || !_eventEmitter) return NO;
+    std::static_pointer_cast<const MenuViewEventEmitter>(_eventEmitter)->onPrimaryPress({});
+    return YES;
+}
+
+- (void)primaryPress:(UIButton *)sender
+{
+    // open() temporarily makes the menu the button's primary action.
+    if (!sender.showsMenuAsPrimaryAction) [self sendPrimaryPress];
 }
 
 - (void)menuVisibilityChanged:(BOOL)visible
@@ -257,6 +272,7 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     }
 
     _longPress = newViewProps.activationMode == MenuViewActivationMode::LongPress;
+    _hasPrimaryPress = newViewProps.hasPrimaryPress;
     _menuButton.showsMenuAsPrimaryAction = !_longPress;
 
     _disabled = newViewProps.disabled;
@@ -521,7 +537,34 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         return _menuAccessibilityHint;
     }
 
+    if (_hasPrimaryPress) {
+        return NSLocalizedString(@"Double-tap and hold for menu actions", @"Accessibility hint for a long press menu");
+    }
     return NSLocalizedString(@"Opens a menu", @"Accessibility hint for a menu trigger");
+}
+
+- (BOOL)accessibilityActivate
+{
+    return _hasPrimaryPress ? [self sendPrimaryPress] : [super accessibilityActivate];
+}
+
+- (NSArray<UIAccessibilityCustomAction *> *)accessibilityCustomActions
+{
+    NSArray *actions = [super accessibilityCustomActions] ?: @[];
+    if (!_hasPrimaryPress || _disabled || !_menuButton.menu) return actions;
+
+    // Older versions support VoiceOver's double-tap-and-hold gesture only.
+    if (@available(iOS 17.4, *)) {
+        __weak MenuView *weakSelf = self;
+        UIAccessibilityCustomAction *openMenu = [[UIAccessibilityCustomAction alloc]
+            initWithName:NSLocalizedString(@"Open menu", @"Accessibility action for a long press menu")
+            actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+                [weakSelf open];
+                return YES;
+            }];
+        return [actions arrayByAddingObject:openMenu];
+    }
+    return actions;
 }
 
 /** The selected item's own accessibilityLabel, falling back to its visible title. */
