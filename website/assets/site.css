@@ -171,7 +171,7 @@ article h2 {
   font-weight: 600;
 }
 .solid,
-.tools button {
+.tools > button[data-copy] {
   background: var(--ink);
   color: var(--paper);
   border-radius: 99px;
