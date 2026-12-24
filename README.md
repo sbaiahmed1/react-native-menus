@@ -1,8 +1,8 @@
 <h1 align="center">React Native Menus</h1>
 
 <p align="center">
-  One <code>MenuView</code> for iOS, Android, and React Native Web.<br />
-  Turn any view into an action menu, a picker, or a set of nested filters.
+  <strong>Define your menu once. Keep your own trigger.</strong><br />
+  Share actions, pickers, and nested filters across iOS, Android, and web with one typed <code>MenuView</code>.
 </p>
 
 <p align="center">
@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="#why-react-native-menus">Why React Native Menus?</a> ·
   <a href="#installation">Install</a> ·
   <a href="#react-native-web">Web setup</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -35,7 +36,28 @@
   <a href="android-image.png">Android screenshot</a>
 </p>
 
+## Why React Native Menus?
+
+In an inbox, select **Unread** and **Pinned**, then open **Labels** and choose **Work**. One `MenuView` definition and one selection handler cover that flow on iOS, Android, and web.
+
+- **Keep your trigger.** Wrap the button, list row, or toolbar icon you already use. No Expo dependency is required.
+- **Define the menu as data.** Map folders, labels, or permissions to typed `MenuItem` objects. Add `children` to turn a row into a submenu.
+- **Control selection in React.** Store selected IDs in React. Let people pick several filters before tapping **Done** on iOS 16+, Android, and web.
+
+[Try multi-select](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=filters) · [See the inbox example](https://sbaiahmed1.github.io/react-native-menus/docs/#inbox-filters)
+
+### Which menu library fits your app?
+
+| Library | How you build a menu | When to choose it |
+| --- | --- | --- |
+| [React Native Menus](https://sbaiahmed1.github.io/react-native-menus/docs/#menuview) (main) | Pass a typed item tree and selected IDs to one `MenuView` on iOS, Android, and web. | You share dynamic filters across mobile and web. Native Expo apps need a development build. |
+| [Expo UI](https://docs.expo.dev/versions/latest/sdk/ui/universal/) | Use the universal [Picker](https://docs.expo.dev/versions/latest/sdk/ui/universal/picker/) for single selection, or [SwiftUI Menu](https://docs.expo.dev/versions/latest/sdk/ui/swift-ui/menu/) and [Compose DropdownMenu](https://docs.expo.dev/versions/latest/sdk/ui/jetpack-compose/dropdownmenu/) for platform-specific menus. | You need a picker in Expo Go or want direct access to SwiftUI and Compose controls. |
+| [Zeego](https://zeego.dev/components/dropdown-menu) | Compose triggers, items, checkboxes, and submenus in JSX. Zeego uses native menus on iOS and Android and Radix UI on web. | You prefer composable components and want to style the web menu yourself. |
+| [@react-native-menu/menu](https://github.com/react-native-menu/menu#readme) | Pass an `actions` array with optional `subactions` to an iOS or Android menu. | You need a mobile-only action menu backed by iOS `UIMenu` or Android `PopupMenu`. |
+
 ## Installation
+
+**Release note.** [npm 0.5.1](https://www.npmjs.com/package/react-native-menus/v/0.5.1) supports iOS and Android. Web, nested menus, and multi-select are available on `main` and in the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/). They are not included in 0.5.1.
 
 ```sh
 npm install react-native-menus

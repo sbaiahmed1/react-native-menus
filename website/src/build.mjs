@@ -25,6 +25,24 @@ await build({
 });
 const repo = 'https://github.com/sbaiahmed1/react-native-menus';
 const readme = read('../README.md');
+// Use the README as the single source for the landing page comparison.
+const why = readme
+  .slice(
+    readme.indexOf('## Why React Native Menus?'),
+    readme.indexOf('## Installation')
+  )
+  .trim();
+const whyHtml = marked
+  .parse(why)
+  .replaceAll(
+    'https://sbaiahmed1.github.io/react-native-menus/docs/',
+    'docs/index.html'
+  )
+  .replaceAll(
+    'https://sbaiahmed1.github.io/react-native-menus/playground/',
+    'playground/index.html'
+  )
+  .replace('<table>', '<table aria-label="Menu library comparison">');
 const guide = readme
   .slice(readme.indexOf('## Installation'), readme.indexOf('## Contributing'))
   .trim()
@@ -39,6 +57,8 @@ const plain = `# React Native Menus
 - [Playground](https://sbaiahmed1.github.io/react-native-menus/playground/)
 - [Source](${repo})
 - [Examples](${repo}/tree/HEAD/example)
+
+${why}
 
 ${guide}
 `;
@@ -88,8 +108,8 @@ for (const [id, title, description, body] of [
   [
     'home',
     'React Native Menus',
-    'Native action menus, pickers and nested filters for iOS, Android and web with React Native.',
-    read('src/home.html'),
+    'Keep your existing React Native trigger and share one typed menu definition across iOS, Android, and web. Compare Expo UI, Zeego, and @react-native-menu/menu.',
+    read('src/home.html').replace('<!-- why-from-readme -->', whyHtml),
   ],
   [
     'docs',

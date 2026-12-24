@@ -846,3 +846,125 @@ article tr {
     justify-content: center;
   }
 }
+
+.pitch .availability {
+  font-size: 14px;
+  max-width: 46ch;
+  margin: 12px 0 0;
+}
+.why {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(40px, 6vw, 72px);
+}
+.why a,
+.availability a {
+  color: var(--violet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.why p {
+  max-width: 73ch;
+  margin: 20px 0;
+}
+.why code {
+  font:
+    0.9em ui-monospace,
+    Menlo,
+    monospace;
+  color: var(--ink);
+}
+.why ul {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4%;
+  margin: 36px 0 22px;
+}
+.why li {
+  border-top: 3px solid #9ed5f6;
+  padding-top: 18px;
+  color: var(--muted);
+}
+.why li:nth-child(2) {
+  border-color: #caa7fc;
+}
+.why li:nth-child(3) {
+  border-color: #f5accf;
+}
+.why li > strong:first-child {
+  display: block;
+  color: var(--ink);
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  margin-bottom: 6px;
+}
+.why ul + p {
+  font-size: 15px;
+  font-weight: 600;
+}
+.why h3 {
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.13;
+  letter-spacing: -0.046em;
+  margin: 52px 0 24px;
+}
+.why :is(td, th) {
+  padding: 20px 16px;
+}
+.why td:first-child {
+  width: 23%;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.why td:nth-child(2) {
+  width: 43%;
+}
+.why th:first-child {
+  border-top-left-radius: 14px;
+}
+.why th:last-child {
+  border-top-right-radius: 14px;
+}
+.why td:first-child a {
+  color: inherit;
+}
+@media (max-width: 800px) {
+  .why ul {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    margin-top: 24px;
+  }
+  .why table,
+  .why tbody,
+  .why tr,
+  .why td {
+    display: block;
+  }
+  .why thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .why tr {
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+  .why td,
+  .why td:first-child,
+  .why td:nth-child(2) {
+    width: auto;
+    border: 0;
+    padding: 4px 0;
+    font-size: 16px;
+  }
+  .why td:first-child {
+    font-size: 19px;
+    letter-spacing: -0.025em;
+  }
+  .why td:last-child {
+    color: var(--muted);
+  }
+}
