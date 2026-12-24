@@ -22,7 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm
     outputs:
-      stable: ${{ steps.stable.outputs.version }}
+      version: ${{ steps.published.outputs.version }}
+      channel: ${{ steps.published.outputs.channel }}
+      commit: ${{ steps.published.outputs.commit }}
     permissions:
       contents: write
       id-token: write
@@ -100,48 +102,55 @@ jobs:
           if [[ "$CHANNEL" != latest ]]; then args+=(--prerelease); fi
           gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${args[@]}"
 
-      - name: Identify stable publication
-        id: stable
-        if: env.CHANNEL == 'latest' && !inputs.dry-run
-        run: echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Identify the published commit
+        id: published
+        if: ${{ !inputs.dry-run }}
+        run: |
+          commit=$(git rev-parse "refs/tags/v$VERSION^{commit}")
+          git merge-base --is-ancestor "$commit" HEAD
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
-  sync-docs:
+  merge-release:
     needs: release
-    if: needs.release.outputs.stable != ''
+    if: needs.release.outputs.commit != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      CHANNEL: ${{ needs.release.outputs.channel }}
+      RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
     steps:
-      - name: Wait for npm latest to reflect the release
-        env:
-          VERSION: ${{ needs.release.outputs.stable }}
+      - name: Wait for the npm channel to point to the tagged commit
         run: |
           for attempt in {1..30}; do
-            latest=$(npm view react-native-menus@latest version --prefer-online --fetch-retries=0 --fetch-timeout=10000) || latest=unavailable
-            if [[ "$latest" == "$VERSION" ]]; then exit 0; fi
+            metadata=$(npm view "react-native-menus@$CHANNEL" version gitHead --json --prefer-online --fetch-retries=0 --fetch-timeout=10000) || metadata='{}'
+            if jq -e --arg v "$VERSION" --arg sha "$RELEASE_COMMIT" \
+              '.version == $v and .gitHead == $sha' <<< "$metadata" >/dev/null; then
+              exit 0
+            fi
             sleep 20
           done
-          echo "::error::npm latest is still $latest. Check the registry before retrying."
+          echo "::error::npm $CHANNEL does not match v$VERSION ($RELEASE_COMMIT). Check the registry before retrying."
           exit 1
 
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           ref: main
+          fetch-depth: 0
 
-      - name: Update only the stable version link on main
-        env:
-          VERSION: ${{ needs.release.outputs.stable }}
+      - name: Merge the published release into main
         run: |
-          node website/src/npm-version.mjs "$VERSION"
-          if git diff --quiet -- README.md; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "docs: link npm v$VERSION" -- README.md
-          git push origin HEAD:main
+          bash .github/merge-release.sh
 
       # A push using GITHUB_TOKEN does not trigger the Pages push workflow.
       - name: Redeploy the website from main
+        if: env.CHANNEL == 'latest'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-website.yml --ref main

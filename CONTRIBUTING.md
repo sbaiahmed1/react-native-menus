@@ -115,12 +115,15 @@ and `CHANGELOG.md` from conventional commits. Stable notes cover changes since
 the last stable tag. The workflow pushes the release commit and tag together,
 publishes through npm trusted publishing, then creates the GitHub release.
 For stable releases, release-it also updates the npm link in the packaged README.
-Once npm reports the new version as `latest`, the workflow updates that link on
-main and triggers a Pages deployment. The site reads the version from the README.
-Prereleases keep the stable link. If npm propagation times out, rerun the failed
-job after checking `npm view react-native-menus@latest version`.
+Once npm reports the expected version and Git commit on its channel, the
+workflow merges the tagged commit into `main`. It fast-forwards when possible
+and preserves the release branch and tag. Later branch commits are excluded.
+Stable releases trigger a Pages deployment. Prereleases update the package
+version and changelog while keeping the README and website on npm's `latest`.
 
-Merge the release branch back into main to retain the version and changelog.
+If registry propagation times out or main moves during the push, rerun the
+failed job. For conflicts, merge the existing tag into main manually, resolve
+the conflicts, then rerun the failed job. Do not move the tag or republish.
 
 For a retry, select the same branch under **Actions → Release → Run workflow**.
 Manual runs default to a preview. Uncheck **dry-run** to publish. If the tag
