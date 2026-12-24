@@ -1137,16 +1137,23 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private fun focusMenuAction(host: ViewGroup, keyboard: Boolean, previousTarget: Any? = null) {
-        // Pick from actions only, independently of touch mode and the Back header.
-        val items = currentItems()
-        val initial = items.firstOrNull { !it.disabled } ?: items.firstOrNull() ?: return
-        val target = previousTarget?.let { host.findViewWithTag<View>(it) }?.takeIf { it.isEnabled }
-            ?: host.findViewWithTag<View>(initial.identifier) ?: return
+        fun findTarget(): View? {
+            // Exclude the Back header on entry, independently of touch mode.
+            previousTarget?.let { tag ->
+                host.findViewWithTag<View>(tag)?.takeIf { it.isEnabled }?.let { return it }
+            }
+            val items = currentItems()
+            val initial = items.firstOrNull { !it.disabled } ?: items.firstOrNull() ?: return null
+            return host.findViewWithTag<View>(initial.identifier)
+        }
+
         // Restore immediately so another prop transaction can capture the same focused row.
-        val focusedImmediately = keyboard && host.isAttachedToWindow && target.isEnabled && target.requestFocus()
+        if (keyboard && host.isAttachedToWindow) findTarget()?.takeIf { it.isEnabled }?.requestFocus()
         host.post {
-            if (content !== host || !target.isAttachedToWindow) return@post
-            if (keyboard && !host.isInTouchMode && target.isEnabled && !focusedImmediately) target.requestFocus()
+            if (content !== host || !host.isAttachedToWindow) return@post
+            // A prop transaction can rebuild the rows between opening and this callback.
+            val target = findTarget() ?: return@post
+            if (keyboard && !host.isInTouchMode && target.isEnabled && !target.hasFocus()) target.requestFocus()
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
             if (manager.isTouchExplorationEnabled) {
                 // Disabled rows can still be read. Keep keyboard focus on enabled actions only.
