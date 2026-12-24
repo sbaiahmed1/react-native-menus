@@ -117,7 +117,9 @@ publishes through npm trusted publishing, then creates the GitHub release.
 For stable releases, release-it also updates the npm link in the packaged README.
 Once npm reports the expected version and Git commit on its channel, the
 workflow merges the tagged commit into `main`. It fast-forwards when possible
-and preserves the release branch and tag. Later branch commits are excluded.
+and deletes the remote release branch only if it still points at the published
+commit. Later branch commits are excluded from the merge and keep the branch
+from being deleted. The Git tag and GitHub release remain available.
 Stable releases trigger a Pages deployment. Prereleases update the package
 version and changelog while keeping the README and website on npm's `latest`.
 

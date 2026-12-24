@@ -143,6 +143,7 @@ jobs:
           fetch-depth: 0
 
       - name: Merge the published release into main
+        id: merge
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -154,3 +155,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-website.yml --ref main
+
+      - name: Delete the merged release branch
+        if: ${{ !cancelled() && steps.merge.outcome == 'success' }}
+        run: |
+          case "$GITHUB_REF" in
+            "refs/heads/release/$VERSION"|"refs/heads/release/v$VERSION") ;;
+            *) echo "::error::Unexpected release branch"; exit 1 ;;
+          esac
+
+          git fetch origin refs/heads/main
+          git merge-base --is-ancestor "$RELEASE_COMMIT" FETCH_HEAD
+          tip=$(git ls-remote --heads origin "$GITHUB_REF" | cut -f1)
+          if [[ -z "$tip" ]]; then
+            echo "Release branch already deleted."
+          elif [[ "$tip" != "$RELEASE_COMMIT" ]]; then
+            echo "::warning::Release branch moved after publication. Keeping it."
+          else
+            # Reject deletion if the branch changes between the lookup and push.
+            git push --force-with-lease="$GITHUB_REF:$RELEASE_COMMIT" origin ":$GITHUB_REF"
+          fi
