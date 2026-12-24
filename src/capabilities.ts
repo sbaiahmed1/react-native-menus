@@ -4,14 +4,15 @@ import { Platform } from 'react-native';
 export function capabilitiesFor(os: string, version: string | number) {
   const ios = os === 'ios';
   const android = os === 'android';
+  const web = os === 'web';
   const supported = ios || android;
   const [major = 0, minor = 0] = String(version).split('.').map(Number);
   return {
     supportsProgrammaticOpen:
-      android || (ios && (major > 17 || (major === 17 && minor >= 4))),
-    supportsKeepOpenOnSelect: android || (ios && major >= 16),
-    supportsSubmenus: supported,
-    supportsMixedState: supported,
+      web || android || (ios && (major > 17 || (major === 17 && minor >= 4))),
+    supportsKeepOpenOnSelect: web || android || (ios && major >= 16),
+    supportsSubmenus: web || supported,
+    supportsMixedState: web || supported,
     supportsCustomIcons: supported,
     supportsInlineSections: ios,
     supportsElementSize: ios && major >= 16,

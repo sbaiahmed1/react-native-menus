@@ -23,6 +23,27 @@ export function selectionProps(
   };
 }
 
+export function createItemState(
+  selectedIdentifiers?: readonly string[],
+  keepOpenOnSelect = false,
+  selectedIdentifier?: string
+) {
+  const selected = new Set(
+    selectedIdentifiers ??
+      (selectedIdentifier !== undefined ? [selectedIdentifier] : [])
+  );
+  return ({ children, state, ...item }: MenuItem) => {
+    const submenu = !!children?.length;
+    return {
+      ...item,
+      checked:
+        !submenu && (state ? state === 'on' : selected.has(item.identifier)),
+      mixed: !submenu && state === 'mixed',
+      keepOpenOnSelect: !submenu && (item.keepOpenOnSelect ?? keepOpenOnSelect),
+    };
+  };
+}
+
 // Fabric cannot represent recursive structs. A parent references an earlier
 // entry, so native code can reconstruct the tree in one pass without parsing JSON.
 export function flattenMenuItems(
@@ -31,32 +52,28 @@ export function flattenMenuItems(
   keepOpenOnSelect = false,
   selectedIdentifier?: string
 ): NativeMenuItem[] {
-  const selected = new Set(
-    selectedIdentifiers ??
-      (selectedIdentifier !== undefined ? [selectedIdentifier] : [])
+  const itemState = createItemState(
+    selectedIdentifiers,
+    keepOpenOnSelect,
+    selectedIdentifier
   );
   const result: NativeMenuItem[] = [];
   const seen = __DEV__ ? new Set<string>() : undefined;
 
   function append(level: readonly MenuItem[], parent: number) {
-    for (const { children, state, ...item } of level) {
+    for (const item of level) {
       if (seen?.has(item.identifier)) {
         console.warn(
           `[react-native-menus] Duplicate identifier "${item.identifier}". Use a unique identifier for every row, including nested items.`
         );
       }
       seen?.add(item.identifier);
-      const submenu = !!children?.length;
+
       const index = result.push({
-        ...item,
+        ...itemState(item),
         parent,
-        checked:
-          !submenu && (state ? state === 'on' : selected.has(item.identifier)),
-        mixed: !submenu && state === 'mixed',
-        keepOpenOnSelect:
-          !submenu && (item.keepOpenOnSelect ?? keepOpenOnSelect),
       });
-      if (submenu) append(children, index);
+      if (item.children?.length) append(item.children, index);
     }
   }
 
