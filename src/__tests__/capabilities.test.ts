@@ -29,8 +29,18 @@ describe('menu capabilities', () => {
       supportsInlineSections: false,
       supportsElementSize: false,
     });
+    expect(capabilitiesFor('web', 0)).toEqual({
+      supportsProgrammaticOpen: true,
+      supportsKeepOpenOnSelect: true,
+      supportsSubmenus: true,
+      supportsMixedState: true,
+      supportsCustomIcons: false,
+      supportsInlineSections: false,
+      supportsElementSize: false,
+      supportsHapticFeedback: false,
+    });
     expect(
-      Object.values(capabilitiesFor('web', 0)).every((value) => !value)
+      Object.values(capabilitiesFor('unknown', 0)).every((value) => !value)
     ).toBe(true);
   });
 });

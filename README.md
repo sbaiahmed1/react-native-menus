@@ -1,7 +1,7 @@
 <h1 align="center">React Native Menus</h1>
 
 <p align="center">
-  Native menus for iOS and Android, triggered by any React Native view.<br />
+  Menus for iOS, Android and React Native Web, triggered by any React Native view.<br />
   Build action menus, single-choice pickers, and nested filters with one typed component.
 </p>
 
@@ -33,13 +33,22 @@
 npm install react-native-menus
 ```
 
-Or run `yarn add react-native-menus`. The library uses Fabric and includes native code. Rebuild your app after installation. Expo projects need a development build because Expo Go does not include this component.
+Or run `yarn add react-native-menus`. On iOS and Android the library uses Fabric and includes native code. Rebuild your app after installation. Native Expo projects need a development build because Expo Go does not include this component.
 
 | Platform | Setup |
 | --- | --- |
 | iOS with CocoaPods | Run `cd ios && pod install` from your app root, then rebuild the workspace. |
 | iOS with SwiftPM | Run `npx react-native spm update` from your app root, then rebuild the `.xcodeproj`. |
 | Android | Rebuild your app. Autolinking handles the native module. |
+| Web | Install `react-native-web` and a matching version of `react-dom` for React 18+. In Expo, run `npx expo install react-native-web react-dom`. |
+
+### React Native Web
+
+Use the same `react-native-menus` import and props on all three platforms. Expo Web selects the browser entry automatically. For a custom bundler, alias `react-native` to `react-native-web` and enable the `browser` export condition for both client and server builds. The trigger renders on the server. Opening a menu mounts it in a portal under the document body.
+
+Click the trigger or press Enter, Space or an arrow key to open it. With `activationMode="longPress"`, hold for half a second or right-click. Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
+
+Web supports controlled selection, mixed states, nested menus, `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, inline sections, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
 
 <details>
 <summary>Using React Native’s Swift Package Manager integration</summary>
@@ -134,7 +143,7 @@ export function InboxFilters() {
 }
 ```
 
-Keeping a menu open after selection requires Android or iOS 16+. On earlier iOS versions, reopen the menu to choose another filter.
+Keeping a menu open after selection works on web, Android and iOS 16+. On earlier iOS versions, reopen the menu to choose another filter.
 
 On Android, tap the submenu heading to go up one level. System Back goes up a level in a dialog and closes an anchored tooltip. Moving between levels keeps the same menu open.
 
@@ -232,7 +241,7 @@ The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLab
 
 The default minimum hit area is 44 pt on iOS and 48 dp on Android. Android dialogs move accessibility focus into the menu and return it to the trigger on dismissal. Keep item titles meaningful even when you supply a custom label because UIKit's handling of item labels can vary.
 
-Use unique identifiers across all levels. Development builds warn about duplicates. Android custom menus follow system appearance and the trigger’s layout direction. Use the arrow keys to move through rows, Enter to activate, and Escape to go back or dismiss. The horizontal submenu keys reverse in RTL layouts.
+Use unique identifiers across all levels. Native development builds warn about duplicates. Android custom menus follow system appearance and the trigger’s layout direction. Use the arrow keys to move through rows, Enter to activate, and Escape to go back or dismiss. The horizontal submenu keys reverse in RTL layouts.
 
 The [folder picker](example/src/App.tsx) demonstrates scrolling through 60 entries at larger font sizes. For TypeScript wrappers, the package exports `MenuItemState`, `MenuAlignment`, `IOSMenuElementSize` and `AndroidMenuDisplayMode`.
 
@@ -256,7 +265,7 @@ Simple Android tooltips use the platform popup menu. Its group dividers require 
 
 ## Example app
 
-From the repository root, run `yarn`, then `yarn example ios` or `yarn example android`. See the [development build instructions](example/README.md) for setup and the [demo source](example/src/App.tsx) for gesture controls and event counters.
+From the repository root, run `yarn`, then `yarn example web`, `yarn example ios` or `yarn example android`. See the [development build instructions](example/README.md) for setup and the [demo source](example/src/App.tsx) for gesture controls and event counters.
 
 ## Contributing
 

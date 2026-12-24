@@ -43,7 +43,7 @@ export interface MenuViewProps
   menuItems?: readonly MenuItem[];
   /** Controlled multi-selection. Takes precedence over selectedIdentifier. */
   selectedIdentifiers?: readonly string[];
-  /** Keep the menu visible after a leaf action (iOS 16+ and Android). */
+  /** Keep the menu visible after a leaf action (iOS 16+, Android and web). */
   keepOpenOnSelect?: boolean;
   children?: ReactNode;
   disabled?: boolean;

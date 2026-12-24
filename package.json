@@ -1,13 +1,17 @@
 {
   "name": "react-native-menus",
   "version": "0.5.1",
-  "description": "A native menu for android/iOS",
+  "description": "Menus for React Native on iOS, Android and web",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
   "exports": {
     ".": {
-      "source": "./src/index.tsx",
       "types": "./lib/typescript/src/index.d.ts",
+      "browser": {
+        "source": "./src/index.web.tsx",
+        "default": "./lib/module/index.web.js"
+      },
+      "source": "./src/index.tsx",
       "default": "./lib/module/index.js"
     },
     "./package.json": "./package.json"
@@ -39,12 +43,14 @@
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
     "prepare": "bob build",
-    "release": "release-it"
+    "release": "release-it",
+    "test:web": "yarn example expo export -p web --output-dir .expo/web-export && playwright test"
   },
   "keywords": [
     "react-native",
     "ios",
-    "android"
+    "android",
+    "react-native-web"
   ],
   "repository": {
     "type": "git",
@@ -66,6 +72,7 @@
     "@eslint/eslintrc": "^3.3.1",
     "@eslint/js": "^9.35.0",
     "@evilmartians/lefthook": "^1.12.3",
+    "@playwright/test": "^1.56.0",
     "@react-native-community/cli": "20.0.1",
     "@react-native/babel-preset": "0.86.2",
     "@react-native/eslint-config": "^0.86.2",
@@ -73,6 +80,7 @@
     "@release-it/conventional-changelog": "^8.0.2",
     "@types/jest": "^29.5.14",
     "@types/react": "^19.1.1",
+    "@types/react-dom": "^19.2.0",
     "commitlint": "^19.8.1",
     "del-cli": "^6.0.0",
     "eslint": "^9.35.0",
@@ -82,15 +90,19 @@
     "jest": "^29.7.0",
     "prettier": "^3.6.2",
     "react": "19.2.3",
+    "react-dom": "19.2.3",
     "react-native": "0.86.2",
     "react-native-builder-bob": "^0.40.13",
+    "react-native-web": "~0.21.0",
     "release-it": "^21.0.2",
     "turbo": "^2.5.6",
     "typescript": "^5.9.2"
   },
   "peerDependencies": {
     "react": "*",
-    "react-native": "*"
+    "react-dom": "*",
+    "react-native": "*",
+    "react-native-web": "*"
   },
   "workspaces": [
     "example"
@@ -172,5 +184,13 @@
     "languages": "kotlin-objc",
     "type": "fabric-view",
     "version": "0.54.5"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    },
+    "react-native-web": {
+      "optional": true
+    }
   }
 }

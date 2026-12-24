@@ -24,6 +24,10 @@ export default defineConfig([
     },
   },
   {
-    ignores: ['node_modules/', 'lib/'],
+    files: ['src/*.web.tsx'],
+    rules: { 'react-native/no-inline-styles': 'off' },
+  },
+  {
+    ignores: ['node_modules/', 'lib/', '**/.expo/'],
   },
 ]);

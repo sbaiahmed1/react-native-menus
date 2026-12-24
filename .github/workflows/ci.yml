@@ -44,6 +44,14 @@ jobs:
       - name: Run unit tests
         run: yarn test --maxWorkers=2 --coverage
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup
+      - run: yarn playwright install --with-deps chromium
+      - run: yarn test:web
+
   build-library:
     runs-on: ubuntu-latest
 
