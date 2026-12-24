@@ -1,17 +1,25 @@
 <h1 align="center">React Native Menus</h1>
 
 <p align="center">
-  Menus for iOS, Android and React Native Web, triggered by any React Native view.<br />
-  Build action menus, single-choice pickers, and nested filters with one typed component.
+  One <code>MenuView</code> for iOS, Android, and React Native Web.<br />
+  Turn any view into an action menu, a picker, or a set of nested filters.
+</p>
+
+<p align="center">
+  <strong><a href="https://sbaiahmed1.github.io/react-native-menus/">Website</a> ·
+  <a href="https://sbaiahmed1.github.io/react-native-menus/docs/">Docs</a> ·
+  <a href="https://sbaiahmed1.github.io/react-native-menus/playground/">Playground</a></strong> ·
+  <a href="https://sbaiahmed1.github.io/react-native-menus/llms.txt">LLM docs</a>
 </p>
 
 <p align="center">
   <a href="#installation">Install</a> ·
+  <a href="#react-native-web">Web setup</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#inbox-filters">Inbox filters</a> ·
   <a href="#api-reference">API</a> ·
   <a href="#accessibility-and-testing">Accessibility</a> ·
-  <a href="example/README.md">Example app</a>
+  <a href="example/README.md#running">Example app</a>
 </p>
 
 <p align="center">
@@ -42,6 +50,13 @@ Or run `yarn add react-native-menus`. On iOS and Android the library uses Fabric
 | Android | Rebuild your app. Autolinking handles the native module. |
 | Web | Install `react-native-web` and a matching version of `react-dom` for React 18+. In Expo, run `npx expo install react-native-web react-dom`. |
 
+<details>
+<summary>Using React Native’s Swift Package Manager integration</summary>
+
+React Native autolinks `ReactNativeMenus` and generates Fabric headers for `MenuView`. The manifest depends on app-generated packages, so adding this repository directly in Xcode won't work. This setup was tested with React Native 0.88.1. See the [SwiftPM screenshots](docs/swiftpm). The Expo example uses CocoaPods.
+
+</details>
+
 ### React Native Web
 
 Use the same `react-native-menus` import and props on all three platforms. Expo Web selects the browser entry automatically. For a custom bundler, alias `react-native` to `react-native-web` and enable the `browser` export condition for both client and server builds. The trigger renders on the server. Opening a menu mounts it in a portal inside the nearest open HTML dialog or, otherwise, under the document body.
@@ -50,12 +65,7 @@ Click the trigger or press Enter, Space, Arrow Up or Arrow Down to open it. With
 
 Web supports controlled selection, mixed states, nested menus, `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, inline sections, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
 
-<details>
-<summary>Using React Native’s Swift Package Manager integration</summary>
-
-React Native autolinks `ReactNativeMenus` and generates Fabric headers for `MenuView`. The manifest depends on app-generated packages, so adding this repository directly in Xcode won't work. This setup was tested with React Native 0.88.1. See the [SwiftPM screenshots](docs/swiftpm). The Expo example uses CocoaPods.
-
-</details>
+To try it locally, run `yarn` and `yarn example web` from the repository root. The [Expo example](example/README.md#running) uses the same [inbox filters](example/src/AdvancedMenu.tsx) on all three platforms. The [website playground](https://sbaiahmed1.github.io/react-native-menus/playground/) renders the package’s web component and generates TypeScript as you edit props.
 
 ## Quick start
 

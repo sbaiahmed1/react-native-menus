@@ -1,0 +1,736 @@
+(() => {
+  const root = document.getElementById('rn-menu-site'),
+    q = (s) => root.querySelector(s),
+    all = (s) => [...root.querySelectorAll(s)];
+  let seed = 9;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 78; i++) {
+    const x = rand() * 500,
+      y = rand() * 155;
+    q('.stars').insertAdjacentHTML(
+      'beforeend',
+      i % 12
+        ? `<circle cx="${x}" cy="${y}" r="${rand() + 0.25}" opacity=".72"/>`
+        : `<path transform="translate(${x} ${y})" d="M0 -6Q0 0 4 0Q0 0 0 6Q0 0 -4 0Q0 0 0 -6"/>`
+    );
+    q('.water').insertAdjacentHTML(
+      'beforeend',
+      `<rect x="${rand() * 500}" y="${310 + rand() * 105}" width="${rand() * 55}" height="1" opacity=".5"/>`
+    );
+  }
+  for (const [layer, color] of ['#5941b2', '#3b2a88', '#20194e'].entries()) {
+    let d = '';
+    for (let x = 0; x <= 500; x += 2) {
+      const edge = Math.abs(x - 270) / 270;
+      const y =
+        318 +
+        layer * 72 -
+        edge * (75 + layer * 25) +
+        7 * Math.sin(x / 44 + layer);
+      const h = (rand() ** 3 * 28 + 6) * (1 + layer * 1.6) * edge ** 2;
+      d += `M${x} ${y}v${457 - y}h3V${y}z M${x} ${y - h}l${h * 0.13} ${h}h-${h * 0.26}z `;
+    }
+    q('.trees').insertAdjacentHTML(
+      'beforeend',
+      `<path fill="${color}" d="${d}"/>`
+    );
+  }
+  const icon = (d) =>
+    `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const presets = [
+    [
+      'Single select',
+      'Sort by',
+      'single',
+      ['date'],
+      ['Date', 'Name', 'Size', 'Kind'],
+    ],
+    [
+      'Actions',
+      'Message',
+      'action',
+      [],
+      [
+        'Reply',
+        { title: 'Forward', subtitle: 'Send to a contact' },
+        { title: 'Archive', disabled: true },
+        { title: 'Delete', destructive: true, separatorBefore: true },
+      ],
+    ],
+    [
+      'Multi-select',
+      'Filters',
+      'multi',
+      ['pinned', 'unread'],
+      [
+        'Pinned',
+        'Unread',
+        'Flagged',
+        {
+          title: 'Done',
+          separatorBefore: true,
+          keepOpenOnSelect: false,
+        },
+      ],
+    ],
+    [
+      'Nested',
+      'Move to',
+      'action',
+      [],
+      [
+        'Inbox',
+        {
+          title: 'Projects',
+          children: [
+            'Design',
+            'Development',
+            { title: 'Archive', children: ['2025', '2026'] },
+          ],
+        },
+        'Personal',
+      ],
+    ],
+    [
+      'Inline groups',
+      'Appearance',
+      'single',
+      ['light'],
+      [
+        {
+          title: 'Theme',
+          iosDisplayInline: true,
+          children: ['System', 'Light', 'Dark'],
+        },
+      ],
+    ],
+    [
+      'Mixed state',
+      'Permissions',
+      'multi',
+      ['read'],
+      ['Read', { title: 'Write', state: 'mixed' }, 'Execute'],
+    ],
+  ];
+  const symbols = {
+    Date: 'calendar',
+    Name: 'textformat',
+    Size: 'chart.bar',
+    Kind: 'square.grid.2x2',
+    Reply: 'arrowshape.turn.up.left',
+    Forward: 'arrowshape.turn.up.right',
+    Archive: 'archivebox',
+    Delete: 'trash',
+    Unread: 'envelope',
+    Pinned: 'pin',
+    Flagged: 'flag',
+  };
+  const paths = {
+    Date: 'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15H9',
+    Name: 'M2 19L8 4L14 19M4 14H12M15 12Q21 9 21 14V19M21 15Q13 14 16 19Q18 20 21 18',
+    Size: 'M3 20V14H7V20ZM10 20V9H14V20ZM17 20V4H21V20Z',
+    Kind: 'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',
+    Reply: 'M10 5L3 12L10 19V15Q18 14 21 20Q21 8 10 9Z',
+    Forward: 'M14 5L21 12L14 19V15Q6 14 3 20Q3 8 14 9Z',
+    Delete: 'M3 6H21M6 6L7 21H17L18 6M9 6V3H15V6M10 10V17M14 10V17',
+    Archive: 'M3 3H21V8H3ZM5 8V21H19V8M10 12H14',
+    Unread: 'M3 5H21V19H3ZM3 5L12 13L21 5',
+    Pinned: 'M7 3H17L16 11L20 15H4L8 11ZM12 15V22',
+    Flagged: 'M5 22V3H20L16 8L20 13H5',
+  };
+  const pop = q('.pop'),
+    trigger = q('.trigger'),
+    platforms = all('.platform button'),
+    stage = q('.stage'),
+    feedback = q('.feedback');
+  const showWeb = window.MenuExamples.createPreview(q('#live-menu'));
+  let web = true;
+  let reveal = '',
+    android = false,
+    index,
+    mode,
+    chosen,
+    tree,
+    flat,
+    props,
+    caption,
+    stack,
+    editing,
+    opened,
+    timer;
+  const defaults = {
+    hapticFeedback: 'none',
+    hapticOnOpen: false,
+    title: '',
+    activationMode: 'press',
+    themeVariant: 'system',
+    menuAlignment: 'auto',
+    androidDisplayMode: 'dialog',
+    iosElementSize: 'auto',
+    keepOpenOnSelect: false,
+    disabled: false,
+  };
+  function build(item) {
+    const data = typeof item === 'string' ? { title: item } : item;
+    const node = { identifier: data.title.toLowerCase(), ...data };
+    if (symbols[data.title]) node.iosSymbol = symbols[data.title];
+    flat.push(node);
+    if (data.children) node.children = data.children.map(build);
+    return node;
+  }
+  function reset(i) {
+    reveal = 'top';
+    index = i;
+    const [, label, type, initial, items] = presets[i];
+    mode = type;
+    caption = label;
+    chosen = [...initial];
+    flat = [];
+    tree = items.map(build);
+    props = { ...defaults, keepOpenOnSelect: type === 'multi' };
+    stack = [];
+    editing = 0;
+    opened = true;
+    all('.presets button').forEach((b, j) =>
+      b.setAttribute('aria-pressed', String(i === j))
+    );
+    q('.itemEdit').open = false;
+    q('.edit').scrollTop = 0;
+    controls();
+    render();
+  }
+  presets.forEach(([label], i) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => reset(i);
+    q('.presets').append(b);
+  });
+  q('.reset').onclick = () => reset(index);
+  function field(parent, label, obj, key, options) {
+    const wrap = document.createElement('label');
+    wrap.append(label);
+    const select = Array.isArray(options);
+    const el = document.createElement(select ? 'select' : 'input');
+    if (select)
+      options.forEach((value) =>
+        el.add(new window.Option(value || 'Inherit', value))
+      );
+    else el.type = options || 'text';
+    if (el.type === 'text' || key === 'editing') wrap.className = 'stack';
+    if (el.type === 'checkbox') el.checked = !!obj[key];
+    else el.value = obj[key] ?? '';
+    if (el.type === 'number') {
+      el.placeholder = 'Auto';
+      el.min = key.startsWith('menuOffset')
+        ? -100
+        : key === 'androidMenuWidth'
+          ? 160
+          : key === 'androidMenuMaxHeight'
+            ? 96
+            : 0;
+      el.max =
+        key.startsWith('androidMenuM') || key.endsWith('Width') ? 600 : 100;
+    }
+    if (el.type === 'text') el.maxLength = 60;
+    if (el.type === 'color' && !obj[key])
+      el.value = key === 'checkedColor' ? '#007aff' : '#8e8e93';
+    el.name = key;
+    el.oninput = () => {
+      if (key === 'editing') {
+        editing = el.selectedIndex;
+        itemControls();
+        q('[name=editing]').focus();
+        return;
+      }
+      if (el.type === 'checkbox') obj[key] = el.checked;
+      else if (el.type === 'number' && el.value !== '')
+        obj[key] = Math.max(
+          +el.min,
+          Math.min(+el.max, Math.round(el.valueAsNumber))
+        );
+      else if (el.value === '') delete obj[key];
+      else obj[key] = el.value;
+      if (key === 'title' && obj !== props) {
+        if (!obj.title) obj.title = obj.identifier;
+        q('[name=editing]').options[editing].textContent = obj.title;
+      }
+      if (obj !== props && key !== 'iosDisplayInline') {
+        stack = [];
+        function path(nodes) {
+          for (const n of nodes) {
+            if (n === obj) return true;
+            if (n.children && path(n.children)) {
+              if (android || !n.iosDisplayInline) stack.unshift(n);
+              return true;
+            }
+          }
+        }
+        path(tree);
+      } else stack = [];
+      reveal = obj === props ? 'top' : obj.identifier;
+      opened = !props.disabled;
+      render();
+    };
+    el.onchange = () => {
+      if (el.type === 'number' || el.type === 'text') el.value = obj[key] ?? '';
+    };
+    wrap.append(el);
+    parent.append(wrap);
+  }
+  function itemControls() {
+    const box = q('.itemFields');
+    box.replaceChildren();
+    const node = flat[editing];
+    field(
+      box,
+      'Edit item',
+      { editing: node.identifier },
+      'editing',
+      flat.map((n) => n.identifier)
+    );
+    flat.forEach(
+      (n, i) => (q('[name=editing]').options[i].textContent = n.title)
+    );
+    field(box, 'Label', node, 'title');
+    field(box, 'Subtitle', node, 'subtitle');
+    if (node.children) {
+      if (!web && !android)
+        field(box, 'Inline on iOS', node, 'iosDisplayInline', 'checkbox');
+    } else {
+      field(box, 'State', node, 'state', ['', 'on', 'off', 'mixed']);
+      field(box, 'Destructive', node, 'destructive', 'checkbox');
+    }
+    field(box, 'Disabled', node, 'disabled', 'checkbox');
+    field(box, 'Separator before', node, 'separatorBefore', 'checkbox');
+  }
+  function controls() {
+    const main = q('.fields'),
+      layout = q('.layout');
+    main.replaceChildren();
+    layout.replaceChildren();
+    const prop = (label, key, type, parent = main) =>
+      field(parent, label, props, key, type);
+    prop('Menu title', 'title');
+    prop('Activation', 'activationMode', ['press', 'longPress']);
+    prop('Theme', 'themeVariant', ['system', 'light', 'dark']);
+    if (android) prop('Display', 'androidDisplayMode', ['dialog', 'tooltip']);
+    else if (!web)
+      prop('Row size', 'iosElementSize', ['auto', 'small', 'medium', 'large']);
+    prop('Keep open', 'keepOpenOnSelect', 'checkbox');
+    prop('Disabled', 'disabled', 'checkbox');
+    prop(
+      'Alignment',
+      'menuAlignment',
+      ['auto', 'start', 'center', 'end'],
+      layout
+    );
+    prop('Offset X', 'menuOffsetX', 'number', layout);
+    prop('Offset Y', 'menuOffsetY', 'number', layout);
+    if (android) {
+      for (const name of ['Width', 'MaxHeight', 'CornerRadius', 'Elevation'])
+        prop(
+          name.replace(/([a-z])([A-Z])/g, '$1 $2'),
+          'androidMenu' + name,
+          'number',
+          layout
+        );
+      for (const key of ['checkedColor', 'uncheckedColor'])
+        prop(
+          key === 'checkedColor' ? 'Checked' : 'Unchecked',
+          key,
+          'color',
+          layout
+        );
+    }
+    if (!web) {
+      prop('Haptics', 'hapticFeedback', ['none', 'selection'], layout);
+      prop('Haptic on open', 'hapticOnOpen', 'checkbox', layout);
+    }
+    itemControls();
+  }
+  const quote = JSON.stringify;
+  function activeSettings() {
+    return Object.entries(props).filter(
+      ([k, v]) =>
+        v !== defaults[k] &&
+        (!k.startsWith('ios') || (!web && !android)) &&
+        (!k.startsWith('haptic') || !web) &&
+        (!/^(android|checked|unchecked)/.test(k) || android)
+    );
+  }
+  function source() {
+    const lines = [];
+    function rows(nodes, pad) {
+      for (const node of nodes) {
+        lines.push(pad + '{');
+        for (const [key, value] of Object.entries(node)) {
+          if (key === 'children') {
+            lines.push(pad + '  children: [');
+            rows(value, pad + '    ');
+            lines.push(pad + '  ],');
+          } else lines.push(pad + '  ' + key + ': ' + quote(value) + ',');
+        }
+        lines.push(pad + '},');
+      }
+    }
+    rows(tree, '  ');
+    const multi = mode === 'multi',
+      action = mode === 'action';
+    const settings = activeSettings();
+    const jsx = settings.map(
+      ([k, v]) => '      ' + k + (v === true ? '' : '={' + quote(v) + '}')
+    );
+    if (!action)
+      jsx.push('      selectedIdentifier' + (multi ? 's' : '') + '={selected}');
+    const nl = String.fromCharCode(10);
+    const code = [
+      ...(action ? [] : ["import { useState } from 'react';"]),
+      "import { Text } from 'react-native';",
+      "import { MenuView, type MenuItem } from 'react-native-menus';",
+      '',
+      'export function ExampleMenu() {',
+      ...(action
+        ? []
+        : [
+            '  const [selected, setSelected] = useState' +
+              (multi ? '<string[]>' : '') +
+              '(' +
+              quote(multi ? chosen : chosen[0]) +
+              ');',
+            '',
+          ]),
+      '  return (',
+      '    <MenuView',
+      '      menuItems={items}',
+      ...jsx,
+      '      onMenuSelect={({ nativeEvent: { identifier } }) => {',
+      ...(action
+        ? ['        console.log(identifier);']
+        : multi
+          ? [
+              ...(flat.some((n) => n.identifier === 'done')
+                ? ["        if (identifier === 'done') return;"]
+                : []),
+              '        setSelected(ids => ids.includes(identifier)',
+              '          ? ids.filter(id => id !== identifier)',
+              '          : [...ids, identifier]',
+              '        );',
+            ]
+          : ['        setSelected(identifier);']),
+      '      }}',
+      '    >',
+      '      <Text style={{ padding: 16 }}>',
+      '        ' +
+        caption +
+        (multi ? ' ({selected.length})' : action ? '' : ' {selected}') +
+        ' ▾',
+      '      </Text>',
+      '    </MenuView>',
+      '  );',
+      '}',
+      '',
+      'const items: MenuItem[] = [',
+      ...lines,
+      '];',
+    ].join(nl);
+
+    const pre = q('.sample');
+    const pos = pre.scrollTop;
+    pre.replaceChildren();
+    const tokens = code.split(
+      /("(?:[^"\\]|\\.)*"|'[^']*'|\b(?:import|from|const|export|function|return|if|true|false|MenuView|Text|useState|MenuItem)\b)/g
+    );
+    tokens.forEach((part, i) => {
+      if (i % 2 === 0) pre.append(part);
+      else {
+        const span = document.createElement(/^['"]/.test(part) ? 'em' : 'b');
+        span.textContent = part;
+        pre.append(span);
+      }
+    });
+    if (reveal) {
+      pre.scrollTop = pos;
+      const span = [...pre.querySelectorAll('em')].find(
+        (el) =>
+          el.textContent === quote(reveal) &&
+          el.previousSibling?.textContent.endsWith('identifier: ')
+      );
+      pre.scrollTop = span
+        ? span.getBoundingClientRect().top -
+          pre.getBoundingClientRect().top +
+          pos -
+          60
+        : 0;
+      pre.scrollLeft = 0;
+      reveal = '';
+    } else pre.scrollTop = pos;
+  }
+  function selectItem(identifier) {
+    if (mode === 'single') chosen = [identifier];
+    if (mode === 'multi' && identifier !== 'done')
+      chosen = chosen.includes(identifier)
+        ? chosen.filter((id) => id !== identifier)
+        : [...chosen, identifier];
+    reveal = 'top';
+  }
+  function render(message) {
+    clearTimeout(timer);
+    const dialog = android && props.androidDisplayMode === 'dialog';
+    stage.classList.toggle('android', android);
+    stage.classList.toggle('dialog', dialog);
+    stage.classList.toggle('web', web);
+    platforms.forEach((b, i) =>
+      b.setAttribute('aria-pressed', String(i === (web ? 0 : android ? 2 : 1)))
+    );
+    const triggerLabel =
+      caption +
+      (mode === 'single'
+        ? ' ' + chosen[0]
+        : mode === 'multi'
+          ? ' (' + chosen.length + ')'
+          : '');
+    if (web) {
+      opened = false;
+      const hint = props.disabled
+        ? 'Trigger disabled'
+        : props.activationMode === 'longPress'
+          ? 'Hold or right-click to open'
+          : 'Click or press Enter to open';
+      feedback.textContent = message || hint;
+      showWeb({
+        ...Object.fromEntries(activeSettings()),
+        menuItems: tree,
+        label: triggerLabel,
+        selectedIdentifier: mode === 'single' ? chosen[0] : undefined,
+        selectedIdentifiers: mode === 'multi' ? chosen : undefined,
+        onMenuOpen: () => {
+          feedback.textContent = 'Use the arrow keys to navigate';
+        },
+        onMenuClose: () => {
+          if (feedback.textContent.startsWith('Use the arrow'))
+            feedback.textContent = hint;
+        },
+        onMenuSelect: ({ nativeEvent: { identifier } }) => {
+          selectItem(identifier);
+          render('onMenuSelect · ' + identifier);
+        },
+      });
+      source();
+      return;
+    }
+    showWeb(null);
+    trigger.disabled = props.disabled;
+    trigger.setAttribute('aria-expanded', String(opened));
+    trigger.textContent = triggerLabel + ' ▾';
+    pop.hidden = !opened;
+    pop.classList.toggle(
+      'dark',
+      props.themeVariant === 'dark' ||
+        (props.themeVariant === 'system' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches)
+    );
+    const s = pop.style;
+    s.setProperty(
+      '--size',
+      (android
+        ? 48
+        : { small: 40, medium: 50, large: 60 }[props.iosElementSize] || 46) +
+        'px'
+    );
+    s.width = android
+      ? props.androidMenuWidth
+        ? Math.max(160, props.androidMenuWidth) + 'px'
+        : dialog
+          ? '92%'
+          : '230px'
+      : '';
+    s.maxHeight =
+      android && props.androidMenuMaxHeight
+        ? Math.max(96, Math.min(300, props.androidMenuMaxHeight)) + 'px'
+        : '';
+    s.borderRadius = android
+      ? (props.androidMenuCornerRadius ?? (dialog ? 24 : 8)) + 'px'
+      : '';
+    const elevation = props.androidMenuElevation ?? 8;
+    s.boxShadow = android
+      ? '0 ' +
+        elevation +
+        'px ' +
+        elevation * 2 +
+        'px #0003' +
+        (dialog ? ',0 0 0 800px #130a3344' : '')
+      : '';
+    pop.replaceChildren();
+    const current = stack.at(-1);
+    function heading(text, back = false) {
+      const el = document.createElement(back ? 'button' : 'div');
+      el.className = 'group';
+      el.textContent = (back ? '‹  ' : '') + text;
+      if (back)
+        el.onclick = () => {
+          stack.pop();
+          render();
+          pop.querySelector('button')?.focus();
+        };
+      pop.append(el);
+    }
+    if (current) heading(current.title, true);
+    else if (props.title) heading(props.title);
+    function row(n) {
+      if (!android && n.children && n.iosDisplayInline && !n.disabled) {
+        heading(n.title);
+        n.children.forEach(row);
+        return;
+      }
+      const b = document.createElement('button');
+      b.disabled = !!n.disabled;
+      b.classList.toggle('sep', !!n.separatorBefore);
+      b.classList.toggle('danger', !!n.destructive);
+      const state = n.state ?? (chosen.includes(n.identifier) ? 'on' : 'off');
+      if (
+        !n.children &&
+        (mode !== 'action' || n.state) &&
+        n.identifier !== 'done'
+      )
+        b.setAttribute(
+          'aria-pressed',
+          state === 'mixed' ? 'mixed' : String(state === 'on')
+        );
+      const label = document.createElement('span');
+      label.textContent = n.title;
+      if (n.subtitle) {
+        const sub = document.createElement('small');
+        sub.textContent = n.subtitle;
+        label.append(sub);
+      }
+      b.append(label);
+      if (!android && n.iosSymbol)
+        b.insertAdjacentHTML(
+          'beforeend',
+          icon(
+            paths[Object.keys(symbols).find((k) => symbols[k] === n.iosSymbol)]
+          )
+        );
+      const mark = document.createElement('span');
+      mark.className = 'mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = n.children
+        ? '›'
+        : state === 'mixed'
+          ? '−'
+          : state === 'on'
+            ? '✓'
+            : android && b.hasAttribute('aria-pressed')
+              ? '○'
+              : '';
+      if (android && !n.children)
+        mark.style.color =
+          state === 'off'
+            ? props.uncheckedColor || '#8e8e93'
+            : props.checkedColor || '#007aff';
+      if (!android && b.querySelector('svg')) b.insertBefore(mark, label);
+      else b.append(mark);
+      b.onclick = () => {
+        if (n.children) {
+          stack.push(n);
+          render();
+          pop.querySelector('button')?.focus();
+          return;
+        }
+        selectItem(n.identifier);
+        opened = n.keepOpenOnSelect ?? props.keepOpenOnSelect;
+        const idx = all('.pop button').indexOf(b);
+        if (!opened) stack = [];
+        reveal = 'top';
+        render('onMenuSelect · ' + n.identifier);
+        if (opened) all('.pop button')[idx]?.focus({ preventScroll: true });
+        else trigger.focus({ preventScroll: true });
+      };
+      pop.append(b);
+    }
+    (current?.children ?? tree).forEach(row);
+    const x =
+      (props.menuOffsetX || 0) +
+      (({ start: 1, end: -1 }[props.menuAlignment] || 0) *
+        (pop.offsetWidth - trigger.offsetWidth)) /
+        2;
+    const dx = Math.max(0, (stage.clientWidth - pop.offsetWidth) / 2 - 5);
+    const y = Math.min(
+      stage.clientHeight - pop.offsetHeight - pop.offsetTop - 60,
+      Math.max(-8, props.menuOffsetY || 0)
+    );
+    s.transform = dialog
+      ? ''
+      : `translate(${Math.min(dx, Math.max(-dx, x))}px,${y}px)`;
+    feedback.textContent = props.disabled
+      ? 'Trigger disabled'
+      : message ||
+        (props.activationMode === 'longPress'
+          ? 'Hold the trigger to open'
+          : opened
+            ? 'Choose an item'
+            : 'Tap the trigger to open');
+    source();
+  }
+  function toggle() {
+    stack = [];
+    opened = !opened;
+    render();
+  }
+  trigger.onclick = (e) => {
+    if (props.activationMode === 'press' || e.detail === 0) toggle();
+  };
+  trigger.oncontextmenu = (e) => e.preventDefault();
+  trigger.onpointerdown = (e) => {
+    if (
+      props.activationMode === 'longPress' &&
+      e.button === 0 &&
+      !props.disabled
+    )
+      timer = setTimeout(toggle, 500);
+  };
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel'])
+    trigger.addEventListener(type, () => clearTimeout(timer));
+  stage.onclick = (e) => {
+    if (
+      opened &&
+      !pop.contains(e.target) &&
+      !trigger.contains(e.target) &&
+      !e.composedPath().includes(pop)
+    )
+      toggle();
+  };
+  stage.onkeydown = (e) => {
+    if (e.key === 'Escape' && opened) {
+      toggle();
+      trigger.focus();
+    }
+  };
+  platforms.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        web = i === 0;
+        android = i === 2;
+        reveal = 'top';
+        stack = [];
+        opened = !props.disabled;
+        controls();
+        render();
+      })
+  );
+  const presetKeys = [
+    'sort',
+    'actions',
+    'filters',
+    'nested',
+    'inline',
+    'mixed',
+  ];
+  const params = new URLSearchParams(window.location.search);
+  android = params.get('platform') === 'android';
+  web = !android && params.get('platform') !== 'ios';
+  reset(Math.max(0, presetKeys.indexOf(params.get('preset'))));
+  new window.ResizeObserver(() => {
+    if (opened) render();
+  }).observe(stage);
+})();

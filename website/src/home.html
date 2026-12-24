@@ -1,0 +1,114 @@
+<section class="hero">
+  <div class="pitch">
+    <h1>Menus for iOS,<br />Android and<br />the web.</h1>
+    <p>
+      Turn any React Native view into an action menu, a picker, or a set of
+      nested filters. One typed component handles all three platforms.
+    </p>
+    <div class="try-web">
+      <div class="web-example" data-web-example></div>
+      <a href="docs/index.html#react-native-web">Web setup →</a>
+    </div>
+    <button class="command" data-copy="install">
+      <code id="install">npm install react-native-menus</code><span>Copy</span>
+    </button>
+    <div class="ctas">
+      <a class="solid" href="playground/index.html"
+        >Open playground <span>↗</span></a
+      ><a href="docs/index.html">Read the docs →</a>
+    </div>
+  </div>
+  <div class="showcase">
+    <div class="phones">
+      <div class="device ios" role="group" aria-label="iOS preview">
+        <div class="screen">
+          <div class="status">9:41 <i></i><span>▴ ᯤ ▰</span></div>
+          <div class="demo">
+            <button class="launch" aria-expanded="true">Sort by Date</button>
+            <div class="choices"></div>
+          </div>
+        </div>
+        <small>iOS</small>
+      </div>
+      <div class="device android" role="group" aria-label="Android preview">
+        <div class="screen">
+          <div class="status">9:41 <i></i><span>ᯤ ▴ ▮</span></div>
+          <div class="demo">
+            <button class="launch" aria-expanded="true">Sort by Date</button>
+            <div class="choices"></div>
+          </div>
+        </div>
+        <small>Android</small>
+      </div>
+    </div>
+    <div class="modes" role="group" aria-label="Preview menu type">
+      <button aria-pressed="true">Sort</button
+      ><button aria-pressed="false">Actions</button
+      ><button aria-pressed="false">Filters</button>
+    </div>
+    <a class="customize" href="playground/index.html?preset=sort"
+      >Customize in playground →</a
+    >
+  </div>
+</section>
+<section class="patterns">
+  <h2>Choose a menu pattern</h2>
+  <p>
+    Start with a working example, change its props, and copy the TypeScript.
+  </p>
+  <div class="pattern-grid">
+    <a href="playground/index.html?preset=sort"
+      ><i>✓</i><b>Single select</b><span>Pick a sort order or a theme.</span></a
+    >
+    <a href="playground/index.html?preset=actions"
+      ><i>•••</i><b>Actions</b
+      ><span>Reply, forward, or delete a message.</span></a
+    >
+    <a href="playground/index.html?preset=filters"
+      ><i>☷</i><b>Multi-select</b
+      ><span>Apply several filters in one visit.</span></a
+    >
+    <a href="playground/index.html?preset=nested"
+      ><i>↳</i><b>Nested menus</b
+      ><span>Move a file through a folder tree.</span></a
+    >
+    <a href="playground/index.html?preset=inline"
+      ><i>≡</i><b>Inline groups</b
+      ><span>Show related options together on iOS.</span></a
+    >
+    <a href="playground/index.html?preset=mixed"
+      ><i>⊟</i><b>Mixed state</b
+      ><span>Show a partially granted permission.</span></a
+    >
+  </div>
+</section>
+<section class="learn">
+  <div>
+    <h2>One component,<br />three platforms.</h2>
+    <p>
+      Tap, click or use the keyboard to open a menu. On Android, choose a dialog
+      or anchor the menu to its trigger.
+    </p>
+    <a href="docs/index.html#menuview">Explore MenuView →</a>
+  </div>
+  <div class="snippet">
+    <div>
+      <span>QuickAction.tsx</span><button data-copy="action">Copy</button>
+    </div>
+    <pre><code id="action"><b>import</b> { Text } <b>from</b> 'react-native';
+<b>import</b> { MenuView } <b>from</b> 'react-native-menus';
+
+<b>export function</b> QuickAction() {
+  <b>return</b> (
+    &lt;MenuView
+      menuItems={[{ identifier: 'save', title: 'Save' }]}
+      onMenuSelect={({ nativeEvent }) =&gt;
+        console.log(nativeEvent.identifier)
+      }
+    &gt;
+      &lt;Text&gt;Options&lt;/Text&gt;
+    &lt;/MenuView&gt;
+  );
+}</code></pre>
+  </div>
+</section>

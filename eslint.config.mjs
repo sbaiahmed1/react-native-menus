@@ -28,6 +28,11 @@ export default defineConfig([
     rules: { 'react-native/no-inline-styles': 'off' },
   },
   {
-    ignores: ['node_modules/', 'lib/', '**/.expo/'],
+    ignores: [
+      'node_modules/',
+      'lib/',
+      '**/.expo/',
+      'website/assets/menu-web.js',
+    ],
   },
 ]);

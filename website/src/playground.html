@@ -1,0 +1,121 @@
+<div class="intro row">
+  <div>
+    <h1>Menu playground</h1>
+    <p>
+      Try MenuView on the web or preview iOS and Android. Copy the React Native
+      code as you go.
+    </p>
+  </div>
+  <button class="install" data-copy="install">
+    <code>npm install react-native-menus</code><span>Copy</span>
+  </button>
+</div>
+<div class="row picker">
+  <div class="presets" role="group" aria-label="Menu preset"></div>
+  <div class="platform" role="group" aria-label="Preview platform">
+    <button aria-pressed="true">Web</button
+    ><button aria-pressed="false">iOS</button
+    ><button aria-pressed="false">Android</button>
+  </div>
+</div>
+<div class="bench">
+  <div class="controls">
+    <div class="row cap">
+      <b>Properties</b><button class="reset">↺ Reset</button>
+    </div>
+    <div class="edit">
+      <div class="fields"></div>
+      <details class="itemEdit">
+        <summary>Menu items</summary>
+        <div class="itemFields"></div>
+      </details>
+      <details>
+        <summary>Layout &amp; feedback</summary>
+        <div class="layout"></div>
+      </details>
+    </div>
+  </div>
+  <div class="preview">
+    <div class="stage" aria-label="Menu preview">
+      <div class="statusline" aria-hidden="true">
+        9:41<svg viewBox="0 0 42 14" fill="white">
+          <path
+            d="M1 12V9H3V12ZM5 12V7H7V12ZM9 12V5H11V12ZM13 12V2H15V12ZM19 5Q24 1 29 5L24 12Z"
+          />
+          <rect x="31" y="4" width="10" height="7" rx="2" />
+        </svg>
+      </div>
+      <svg
+        class="scene"
+        viewBox="0 0 500 450"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="rnSky" x2="0" y2="1">
+            <stop stop-color="#7160ee" />
+            <stop offset=".33" stop-color="#bf9eff" />
+            <stop offset=".57" stop-color="#ffc0b1" />
+            <stop offset=".74" stop-color="#ffdfab" />
+          </linearGradient>
+          <linearGradient id="rnLake" x2="0" y2="1">
+            <stop stop-color="#ffbcbd" />
+            <stop offset="1" stop-color="#6960e5" />
+          </linearGradient>
+          <filter id="rnNoise">
+            <feTurbulence
+              baseFrequency=".68"
+              numOctaves="3"
+              stitchTiles="stitch"
+            />
+          </filter>
+        </defs>
+        <rect width="500" height="450" fill="url(#rnSky)" />
+        <g class="stars" fill="white"></g>
+        <circle cx="389" cy="177" r="44" fill="#fff3cd" />
+        <path
+          fill="#d28ec8"
+          d="M0 180L62 206 90 193 143 217 204 192 286 239 420 187 452 194 500 170V337H0"
+        />
+        <path
+          fill="#aa73d0"
+          d="M0 151L52 182 74 181 110 201 131 203 206 249 280 266 377 228 412 225 500 188V325H0"
+        />
+        <path
+          fill="#8055cc"
+          d="M0 216L40 224 65 241 123 248 218 283 312 278 426 253 500 220V330H0"
+        />
+        <rect y="310" width="500" height="140" fill="url(#rnLake)" />
+        <g class="water" fill="#ffdfda"></g>
+        <g class="trees"></g>
+        <rect
+          width="500"
+          height="450"
+          filter="url(#rnNoise)"
+          opacity=".115"
+          style="mix-blend-mode: overlay"
+        />
+      </svg>
+      <div class="web-example" id="live-menu"></div>
+      <button
+        class="trigger"
+        aria-expanded="true"
+        aria-controls="rn-options"
+      ></button>
+      <div class="pop" id="rn-options"></div>
+      <div class="feedback" role="status"></div>
+    </div>
+  </div>
+  <div class="source">
+    <div class="row cap">
+      <strong>ExampleMenu.tsx</strong
+      ><button data-copy="sample">Copy code</button>
+    </div>
+    <pre class="sample" aria-label="Generated React Native code"></pre>
+  </div>
+</div>
+<p class="note">
+  Web runs the package’s React Native Web component. The iOS and Android
+  previews are simulations. Haptics require a device. Your selections set the
+  example’s initial state.
+</p>
