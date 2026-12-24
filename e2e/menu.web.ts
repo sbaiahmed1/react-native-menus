@@ -87,3 +87,23 @@ test('holding opens once and delivers the selected title', async ({ page }) => {
     'Opened 1 · Closed 1 · Selected Remove'
   );
 });
+
+test('hover opens a separated submenu and keeps it open across the gap', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.getByRole('button', { name: /Filter messages,/ }).click();
+  const labels = page.getByTestId('labels');
+  await labels.hover();
+  const submenu = page.getByRole('menu', { name: 'Labels' });
+  await expect(submenu).toBeVisible();
+  const parent = await page.getByRole('menu').first().boundingBox();
+  const child = await submenu.boundingBox();
+  expect(child!.x - parent!.x - parent!.width).toBeCloseTo(8, 0);
+  const row = await labels.boundingBox();
+  await page.mouse.move(child!.x - 4, row!.y + row!.height / 2);
+  await page.getByTestId('personal').hover();
+  await expect(page.getByTestId('personal')).toBeFocused();
+  await page.getByTestId('done').hover();
+  await expect(submenu).toBeHidden();
+});

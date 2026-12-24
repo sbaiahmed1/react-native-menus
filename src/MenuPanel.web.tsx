@@ -17,6 +17,55 @@ interface PanelProps {
   back?: () => void;
 }
 
+const inset = 6;
+const submenuGap = 8;
+
+function Indicator({
+  checked,
+  mixed,
+  dark,
+}: {
+  checked: boolean;
+  mixed: boolean;
+  dark: boolean;
+}) {
+  const accent = dark ? '#9ebaff' : '#3458da';
+  return (
+    <span
+      aria-hidden
+      style={{
+        display: 'grid',
+        placeItems: 'center',
+        width: 18,
+        height: 18,
+        flexShrink: 0,
+      }}
+    >
+      {(checked || mixed) && (
+        <svg width="18" height="18" viewBox="0 0 18 18">
+          <rect
+            x="1"
+            y="1"
+            width="16"
+            height="16"
+            rx="5"
+            fill={accent}
+            fillOpacity={mixed ? 0.16 : 1}
+          />
+          <path
+            d={mixed ? 'M5.5 9h7' : 'M5 9.2l2.6 2.6 5.4-5.6'}
+            fill="none"
+            stroke={mixed ? accent : dark ? '#182442' : 'white'}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+    </span>
+  );
+}
+
 function position(
   panel: HTMLElement,
   anchor: HTMLElement,
@@ -31,12 +80,17 @@ function position(
   const bottom = window.innerHeight - 8;
   let x, y;
   if (nested) {
-    const left = rect.left - width;
-    const fitsRight = rect.right + width <= right;
-    x = (rtl ? left >= 8 || !fitsRight : !fitsRight && left >= 8)
-      ? left
-      : rect.right;
-    y = rect.top - 6;
+    // Measure the whole parent, including its padding and any scrollbar.
+    const parent = anchor.parentElement!.getBoundingClientRect();
+    const left = parent.left - submenuGap - width;
+    const start = parent.right + submenuGap;
+    const fitsRight = start + width <= right;
+    const fitsLeft = left >= 8;
+    const useLeft = rtl ? fitsLeft || !fitsRight : !fitsRight && fitsLeft;
+    x = useLeft ? left : start;
+    // Keep the first action level with the parent row, below the back heading.
+    const heading = panel.querySelector<HTMLElement>('[data-back]');
+    y = rect.top - inset - (heading?.offsetHeight ?? 0);
   } else {
     x =
       menuAlignment === 'center'
@@ -76,6 +130,19 @@ export function MenuPanel(props: PanelProps) {
     (item) => item.identifier === child?.id && !item.disabled
   );
   const nested = !!back;
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const reduceMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+  const reserveIndicator =
+    options.selectedIdentifier !== undefined ||
+    options.selectedIdentifiers !== undefined ||
+    items.some((item) => item.state !== undefined);
+
+  function cancelHover() {
+    window.clearTimeout(hoverTimer.current);
+  }
+  useLayoutEffect(() => cancelHover, [items, anchor]);
 
   useLayoutEffect(() => {
     const node = panel.current!;
@@ -102,10 +169,10 @@ export function MenuPanel(props: PanelProps) {
       preventScroll: true,
     });
     if (fromEnd) node.scrollTop = node.scrollHeight;
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!reduceMotion) {
       node.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 110 });
     }
-  }, [anchor, fromEnd]);
+  }, [anchor, fromEnd, reduceMotion]);
 
   function enter(item: MenuItem, node: HTMLElement) {
     if (item.disabled) return;
@@ -143,15 +210,17 @@ export function MenuPanel(props: PanelProps) {
           maxHeight: 'calc(100vh - 16px)',
           maxWidth: 'calc(100vw - 16px)',
           width: 'max-content',
-          minWidth: 'min(208px, 90vw)',
+          minWidth: 'min(216px, 90vw)',
           background: dark ? '#232428' : 'white',
           color: dark ? '#f7f7fa' : '#202124',
           borderRadius: 13,
-          boxShadow: '0 6px 28px #0003, 0 0 0 1px #8884',
-          padding: 6,
+          boxShadow:
+            '0 10px 28px #101c381c, 0 2px 6px #101c3812, 0 0 0 1px #80889b38',
+          padding: inset,
           font: '14px/1.4 system-ui, sans-serif',
         }}
         onKeyDown={(event) => {
+          cancelHover();
           const node = event.currentTarget;
           const rows = Array.from(
             node.querySelectorAll<HTMLButtonElement>('button:enabled')
@@ -213,10 +282,27 @@ export function MenuPanel(props: PanelProps) {
               cursor: 'pointer',
               border: 0,
               font: 'inherit',
-              padding: '8px 10px',
+              padding: '8px 12px 10px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              width: '100%',
+              fontSize: 12,
+              fontWeight: 600,
+              opacity: 0.76,
+              borderBottom: '1px solid #8883',
             }}
           >
-            <span aria-hidden>‹ </span>
+            <svg aria-hidden width="14" height="14" viewBox="0 0 16 16">
+              <path
+                d="M10 3.5L5.5 8l4.5 4.5"
+                stroke="currentColor"
+                fill="none"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             {label}
           </button>
         )}
@@ -236,7 +322,7 @@ export function MenuPanel(props: PanelProps) {
               {!!index && item.separatorBefore && (
                 <div
                   role="separator"
-                  style={{ height: 1, background: '#8885', margin: 4 }}
+                  style={{ height: 1, background: '#8883', margin: '5px 8px' }}
                 />
               )}
               <button
@@ -257,19 +343,37 @@ export function MenuPanel(props: PanelProps) {
                   setActive(identifier);
                   if (child?.id !== identifier) setChild(null);
                 }}
-                onPointerMove={(event) => {
+                onPointerEnter={(event) => {
+                  cancelHover();
                   if (event.pointerType !== 'mouse' || disabled || expanded)
                     return;
-                  event.currentTarget.focus({ preventScroll: true });
-                  if (submenu) enter(item, event.currentTarget);
+                  const row = event.currentTarget;
+                  // Allow diagonal travel into the open panel across adjacent rows.
+                  if (!child) row.focus({ preventScroll: true });
+                  if (submenu || child) {
+                    hoverTimer.current = window.setTimeout(
+                      () => {
+                        row.focus({ preventScroll: true });
+                        if (submenu) enter(item, row);
+                      },
+                      child ? 180 : 120
+                    );
+                  }
                 }}
-                onClick={(event) => enter(item, event.currentTarget)}
+                onPointerLeave={cancelHover}
+                onClick={(event) => {
+                  cancelHover();
+                  enter(item, event.currentTarget);
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
                   width: '100%',
-                  padding: '9px 10px',
+                  padding: '10px 12px',
+                  transition: reduceMotion
+                    ? 'none'
+                    : 'background-color 120ms ease-out',
                   border: 0,
                   borderRadius: 8,
                   font: 'inherit',
@@ -283,14 +387,14 @@ export function MenuPanel(props: PanelProps) {
                     : 'inherit',
                   background: highlighted
                     ? dark
-                      ? '#41444b'
-                      : '#eaf1ff'
+                      ? '#37435d'
+                      : '#eaf0ff'
                     : 'transparent',
                 }}
               >
-                <span aria-hidden style={{ width: 14 }}>
-                  {mixed ? '−' : checked ? '✓' : ''}
-                </span>
+                {reserveIndicator && (
+                  <Indicator checked={checked} mixed={mixed} dark={dark} />
+                )}
                 <span style={{ flex: 1, overflowWrap: 'anywhere' }}>
                   {item.title}
                   {item.subtitle && (
@@ -301,7 +405,31 @@ export function MenuPanel(props: PanelProps) {
                     </span>
                   )}
                 </span>
-                {submenu && <span aria-hidden>›</span>}
+                {submenu && (
+                  <svg
+                    aria-hidden
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    style={{
+                      opacity: expanded ? 1 : 0.65,
+                      color: expanded
+                        ? dark
+                          ? '#9ebaff'
+                          : '#3458da'
+                        : 'inherit',
+                    }}
+                  >
+                    <path
+                      d="M6 3.5l4.5 4.5L6 12.5"
+                      stroke="currentColor"
+                      fill="none"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
               </button>
             </React.Fragment>
           );
