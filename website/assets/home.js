@@ -1,4 +1,14 @@
 (() => {
+  const phones = document.querySelector('.phones');
+  const picker = document.querySelectorAll('.phone-picker button');
+  picker.forEach((button) => {
+    button.onclick = () => {
+      phones.dataset.phone = button.dataset.phone;
+      picker.forEach((option) =>
+        option.setAttribute('aria-pressed', String(option === button))
+      );
+    };
+  });
   const types = [
     [
       'sort',

@@ -25,10 +25,16 @@
     </div>
   </div>
   <div class="showcase">
-    <div class="phones">
+    <div class="phone-picker" role="group" aria-label="Phone preview">
+      <button aria-pressed="true" data-phone="ios">iOS</button>
+      <button aria-pressed="false" data-phone="android">Android</button>
+    </div>
+    <div class="phones" data-phone="ios">
       <div class="device ios" role="group" aria-label="iOS preview">
         <div class="screen">
-          <div class="status">9:41 <i></i><span>▴ ᯤ ▰</span></div>
+          <div class="status" aria-hidden="true">
+            9:41 <i></i><span>▴ ᯤ ▰</span>
+          </div>
           <div class="demo">
             <button class="launch" aria-expanded="true">Sort by Date</button>
             <div class="choices"></div>
@@ -38,7 +44,9 @@
       </div>
       <div class="device android" role="group" aria-label="Android preview">
         <div class="screen">
-          <div class="status">9:41 <i></i><span>ᯤ ▴ ▮</span></div>
+          <div class="status" aria-hidden="true">
+            9:41 <i></i><span>ᯤ ▴ ▮</span>
+          </div>
           <div class="demo">
             <button class="launch" aria-expanded="true">Sort by Date</button>
             <div class="choices"></div>

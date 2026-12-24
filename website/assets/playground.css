@@ -35,10 +35,7 @@
   text-decoration: none;
   padding: 0;
   cursor: pointer;
-  min-height: 42px;
-}
-#rn-menu-site :is(button, a):hover {
-  opacity: 0.76;
+  min-height: 44px;
 }
 #rn-menu-site svg:not(.scene) {
   width: 18px;
@@ -156,7 +153,7 @@
 }
 #rn-menu-site .platform button {
   padding: 0 18px;
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 24px;
   font-size: 13px;
 }
@@ -202,9 +199,8 @@
   border: 1px solid var(--line);
 }
 #rn-menu-site .platform button[aria-pressed='true'] {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 2px 6px #1913341a;
+  background: var(--ink);
+  color: var(--paper);
 }
 #rn-menu-site .presets {
   display: flex;
@@ -271,7 +267,7 @@
   font: inherit;
   color: var(--ink);
   background: var(--wash);
-  border: 1px solid var(--line);
+  border: 1px solid light-dark(#878991, #747682);
   border-radius: 8px;
   height: 34px;
   padding: 0 8px;
@@ -286,11 +282,11 @@
   border: none;
   padding: 3px;
   border-radius: 20px;
-  background: #a5a4b0;
+  background: #737480;
   cursor: pointer;
 }
 #rn-menu-site input[type='checkbox']:checked {
-  background: #6941e8;
+  background: light-dark(#6941e8, #8763f5);
 }
 #rn-menu-site input[type='checkbox']:before {
   display: block;
@@ -363,14 +359,17 @@
 }
 #rn-menu-site .pop small {
   display: block;
-  opacity: 0.7;
+  opacity: 0.84;
 }
 #rn-menu-site .pop .sep {
   border-top: 1px solid #98929c55;
   border-radius: 0;
 }
 #rn-menu-site .pop button.danger {
-  color: #e13444;
+  color: #b2122b;
+}
+#rn-menu-site .pop.dark button.danger {
+  color: #ff8794;
 }
 #rn-menu-site .pop .mark {
   margin-left: auto;
@@ -394,7 +393,7 @@
   text-align: center;
   padding: 7px 12px;
   border-radius: 16px;
-  background: #201541b8;
+  background: #201541e6;
   max-width: 94%;
   white-space: nowrap;
   overflow: hidden;
@@ -454,7 +453,7 @@
     grid-row: 1;
   }
   #rn-menu-site .stage {
-    padding-top: 28px;
+    padding-top: 56px;
   }
   #rn-menu-site .controls,
   #rn-menu-site .edit {
@@ -536,7 +535,12 @@
   display: grid;
   place-items: center;
   border-radius: 22px;
-  background: linear-gradient(145deg, #dff3fe, #efe3ff 52%, #ffe1f0);
+  background: linear-gradient(
+    145deg,
+    light-dark(#dff3fe, #1a2c39),
+    light-dark(#efe3ff, #302143) 52%,
+    light-dark(#ffe1f0, #392538)
+  );
 }
 #rn-menu-site .stage {
   height: calc(var(--height) - 36px);
@@ -671,7 +675,7 @@
   right: 0;
   padding: 8px 14px;
   background: #ffffffdc;
-  color: #9792af;
+  color: #635b78;
   letter-spacing: 2px;
   font: 12px system-ui;
 }
@@ -679,4 +683,46 @@
   max-width: 96%;
   white-space: normal;
   line-height: 1.4;
+}
+
+#rn-menu-site .pop button > span:not(.mark) {
+  min-width: 0;
+}
+#rn-menu-site .pop button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+#rn-menu-site .trigger:focus-visible {
+  outline: 3px solid #191721;
+  box-shadow: 0 0 0 7px #fff;
+}
+#rn-menu-site .sample:focus-visible {
+  outline-offset: -3px;
+}
+#rn-menu-site .edit summary {
+  min-height: 44px;
+}
+@container (max-width:600px) {
+  #rn-menu-site .preview:has(.web) {
+    padding-block: 14px;
+  }
+  #rn-menu-site .stage.web {
+    height: 330px;
+    padding-top: 68px;
+  }
+  #rn-menu-site .platform {
+    width: 100%;
+  }
+  #rn-menu-site .platform button {
+    flex: 1;
+  }
+}
+@media (pointer: coarse) {
+  #rn-menu-site :is(input:not([type='checkbox']), select) {
+    height: 44px;
+    font-size: 16px;
+  }
+  #rn-menu-site label {
+    min-height: 50px;
+  }
 }

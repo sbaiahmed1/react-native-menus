@@ -15,6 +15,10 @@ Run `yarn` at the repository root to install React, React DOM, and React Native 
 - Edit navigation and the documentation template in `src/build.mjs`.
 - Edit styles and interaction handlers in `assets/`. The build generates `assets/menu-web.js`, the three HTML pages, both GIFs and `llms.txt`. Regenerate these files after changing the package or README.
 
+## Browser checks
+
+Run `yarn playwright install chromium` from the repository root, then `npm test --prefix website`. The checks build the site locally, exercise all three pages in light and dark themes, and test desktop and mobile layouts.
+
 ## Deployment
 
 The [Deploy website workflow](../.github/workflows/deploy-website.yml) builds and publishes the static files to GitHub Pages on pushes to `main` that change the site, package source, README, recordings, or build inputs. To redeploy manually, run **Deploy website** from GitHub Actions on `main`. Generated files stay out of version control.

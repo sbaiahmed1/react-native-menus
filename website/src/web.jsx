@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Text } from 'react-native';
 import { MenuView } from 'react-native-menus';
@@ -10,9 +10,17 @@ const triggerStyle = {
   fontWeight: '600',
   color: '#191721',
 };
+function subscribeTheme(listener) {
+  document.addEventListener('site-theme', listener);
+  return () => document.removeEventListener('site-theme', listener);
+}
 function Trigger({ label, ...props }) {
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    () => document.documentElement.style.colorScheme
+  );
   return (
-    <MenuView {...props}>
+    <MenuView themeVariant={theme} {...props}>
       <Text style={triggerStyle}>{label} ▾</Text>
     </MenuView>
   );

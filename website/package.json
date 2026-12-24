@@ -2,7 +2,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node src/build.mjs"
+    "build": "node src/build.mjs",
+    "test": "npm run build && node src/check-ui.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

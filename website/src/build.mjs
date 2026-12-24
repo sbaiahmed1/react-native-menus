@@ -89,7 +89,7 @@ const docs = marked
   .replaceAll('<table>', '<div class="table"><table>')
   .replaceAll('</table>', '</table></div>');
 
-const docsPage = `<div class="docs-layout"><aside><div class="lookup"><input type="search" placeholder="Search sections and props" aria-label="Search sections and props"><div class="matches" hidden></div></div><nav aria-label="On this page">
+const docsPage = `<div class="docs-layout"><aside><div class="lookup"><input type="search" placeholder="Search sections and props" aria-label="Search sections and props"><div class="matches" hidden></div></div><button class="toc-toggle" aria-controls="sections" aria-expanded="false">On this page</button><nav id="sections" aria-label="On this page">
 <b>Documentation</b>${nav.join('')}<a href="#llms">For LLMs</a></nav></aside>
 <article><h1>React Native Menus</h1>
 <p>Wrap a view in <code>MenuView</code> to open a native menu on iOS, Android or web. Try the live web picker below or <a href="../playground/index.html">try the playground</a>.</p>

@@ -313,6 +313,7 @@
     prop('Menu title', 'title');
     prop('Activation', 'activationMode', ['press', 'longPress']);
     prop('Theme', 'themeVariant', ['system', 'light', 'dark']);
+    q('[name=themeVariant]').options[0].textContent = 'Site theme';
     if (android) prop('Display', 'androidDisplayMode', ['dialog', 'tooltip']);
     else if (!web)
       prop('Row size', 'iosElementSize', ['auto', 'small', 'medium', 'large']);
@@ -527,7 +528,7 @@
       'dark',
       props.themeVariant === 'dark' ||
         (props.themeVariant === 'system' &&
-          window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.style.colorScheme === 'dark')
     );
     const s = pop.style;
     s.setProperty(
@@ -730,6 +731,9 @@
   android = params.get('platform') === 'android';
   web = !android && params.get('platform') !== 'ios';
   reset(Math.max(0, presetKeys.indexOf(params.get('preset'))));
+  document.addEventListener('site-theme', () => {
+    if (!web && props.themeVariant === 'system') render();
+  });
   new window.ResizeObserver(() => {
     if (opened) render();
   }).observe(stage);

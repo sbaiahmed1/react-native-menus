@@ -1,23 +1,26 @@
 const themeButton = document.getElementById('theme');
 function applyTheme(mode) {
   document.documentElement.style.colorScheme = mode;
+  document.dispatchEvent(new Event('site-theme'));
   themeButton.textContent = mode === 'dark' ? '☀' : '☾';
   themeButton.setAttribute(
     'aria-label',
     'Use ' + (mode === 'dark' ? 'light' : 'dark') + ' theme'
   );
 }
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+let preference;
 try {
-  applyTheme(
-    window.localStorage.getItem('rnm-theme') ||
-      (window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light')
-  );
+  preference = window.localStorage.getItem('rnm-theme');
 } catch {}
+applyTheme(preference || (systemTheme.matches ? 'dark' : 'light'));
+systemTheme.onchange = () => {
+  if (!preference) applyTheme(systemTheme.matches ? 'dark' : 'light');
+};
 themeButton.onclick = () => {
   const mode =
     document.documentElement.style.colorScheme === 'dark' ? 'light' : 'dark';
+  preference = mode;
   applyTheme(mode);
   try {
     window.localStorage.setItem('rnm-theme', mode);
@@ -45,6 +48,32 @@ document.querySelectorAll('[data-copy]').forEach((button) => {
     timer = setTimeout(() => (label.textContent = text), 1800);
   };
 });
+// Allow keyboard scrolling only where code actually overflows.
+const codeSize = new window.ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (
+      target.scrollHeight > target.clientHeight ||
+      target.scrollWidth > target.clientWidth
+    )
+      target.tabIndex = 0;
+    else target.removeAttribute('tabindex');
+  }
+});
+document
+  .querySelectorAll('.snippet pre, #full')
+  .forEach((el) => codeSize.observe(el));
+
+const toc = document.querySelector('.toc-toggle');
+if (toc) {
+  toc.onclick = () =>
+    toc.setAttribute(
+      'aria-expanded',
+      String(toc.getAttribute('aria-expanded') !== 'true')
+    );
+  document.getElementById('sections').onclick = (e) => {
+    if (e.target.closest('a')) toc.setAttribute('aria-expanded', 'false');
+  };
+}
 const anchors = [...document.querySelectorAll('aside a')];
 if (anchors.length) {
   const targets = anchors.map((a) => document.querySelector(a.hash));
@@ -100,6 +129,10 @@ if (search) {
     }
   }
   search.oninput = search.onfocus = showResults;
+  search.closest('.lookup').addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+      results.hidden = true;
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') results.hidden = true;
     if (

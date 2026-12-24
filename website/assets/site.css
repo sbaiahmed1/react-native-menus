@@ -39,10 +39,25 @@ button {
   cursor: pointer;
   padding: 0;
 }
-button:hover,
-a:hover {
-  opacity: 0.74;
+@media (hover: hover) {
+  button:enabled:hover,
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+:is(.snippet, .source, .choices, .matches, aside nav) :focus-visible {
+  outline-offset: -3px;
+}
+.snippet :focus-visible,
+.source :focus-visible {
+  outline-color: #cebfff;
+}
+
 .shell {
   width: min(90%, 1170px);
   margin: auto;
@@ -65,7 +80,7 @@ header nav {
 }
 header a {
   gap: 7px;
-  min-height: 40px;
+  min-height: 44px;
 }
 header a[aria-current] {
   color: var(--violet);
@@ -88,8 +103,8 @@ header svg {
 #theme {
   font-size: 23px;
   border-radius: 50%;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   background: var(--surface);
   line-height: 1;
 }
@@ -240,7 +255,7 @@ article h2 {
 .ios .screen {
   transform: rotate(-4deg);
 }
-.android {
+.device.android {
   margin-top: 5%;
 }
 .android .screen {
@@ -302,9 +317,9 @@ article h2 {
   border-radius: 99px;
 }
 .demo {
-  margin: 40cqw auto 0;
+  margin: clamp(36px, calc(80cqw - 90px), 88px) auto 0;
   width: 85%;
-  font-size: 6.25cqw;
+  font-size: max(13px, 6.25cqw);
   text-align: center;
 }
 .launch,
@@ -315,6 +330,7 @@ article h2 {
   border-radius: 9cqw;
 }
 .launch {
+  min-height: 44px;
   padding: 4cqw 7cqw;
   font-weight: 600;
 }
@@ -330,7 +346,7 @@ article h2 {
   width: 100%;
   align-items: center;
   gap: 3cqw;
-  height: 17cqw;
+  height: max(44px, 17cqw);
   border-radius: 5cqw;
   padding: 0 3cqw;
   font-weight: 480;
@@ -351,7 +367,7 @@ article h2 {
   opacity: 1;
 }
 .choices .delete {
-  color: #d61c30;
+  color: #b8132d;
 }
 .choices svg {
   width: 8cqw;
@@ -388,12 +404,18 @@ article h2 {
   border-radius: 99px;
   gap: 2px;
 }
-.modes button {
+.modes button,
+.phone-picker button {
+  min-height: 44px;
   font-weight: 560;
   font-size: 14px;
   padding: 8px 18px;
   border-radius: 99px;
 }
+.phone-picker {
+  display: none;
+}
+.phone-picker [aria-pressed='true'],
 .modes [aria-pressed='true'] {
   background: var(--ink);
   color: var(--paper);
@@ -475,10 +497,11 @@ article h1 {
   font:
     13px ui-monospace,
     monospace;
-  padding: 10px 20px;
+  padding: 4px 10px 4px 20px;
 }
 .snippet button {
-  padding: 5px 0 5px 12px;
+  min-height: 44px;
+  padding: 5px 10px;
 }
 .snippet pre,
 #full {
@@ -511,7 +534,7 @@ aside b {
 aside a {
   color: var(--muted);
   border-radius: 9px;
-  padding: 7px 14px;
+  padding: 8px 14px;
 }
 aside a.level3 {
   padding-left: 30px;
@@ -662,8 +685,8 @@ article summary {
   aside b {
     display: none;
   }
-  aside :is(a, a.level3) {
-    padding: 6px 10px;
+  aside nav :is(a, a.level3) {
+    padding: 11px 10px;
     background: var(--surface);
   }
 }
@@ -711,7 +734,8 @@ article summary {
   .pattern-grid {
     grid-template-columns: 1fr;
   }
-  .modes button {
+  .modes button,
+  .phone-picker button {
     padding: 10px 15px;
   }
   td:first-child {
@@ -723,14 +747,10 @@ article summary {
     padding: 10px 5px;
   }
 }
-@media (max-width: 515px) {
-  .wordmark {
-    width: calc(100% - 55px);
-  }
-  #theme {
-    position: absolute;
-    top: 11px;
-    right: 5%;
+@media (max-width: 580px) {
+  header .wordmark {
+    width: auto;
+    order: -2;
   }
   header nav {
     row-gap: 2px;
@@ -738,29 +758,29 @@ article summary {
   header a span {
     display: inline;
   }
-}
-@media (max-width: 515px) {
-  header .wordmark {
-    width: 100%;
-    padding-right: 36px;
-  }
-  header nav {
-    position: relative;
-  }
   #theme {
-    right: 0;
+    order: -1;
+  }
+  header nav:before {
+    content: '';
+    flex-basis: 100%;
   }
 }
 .lookup {
   position: relative;
   margin: 0 0 16px;
 }
+.lookup input::placeholder,
+#rn-menu-site input::placeholder {
+  color: light-dark(#62646b, #b3b6c1);
+  opacity: 1;
+}
 .lookup input {
-  border: 1px solid var(--line);
+  border: 1px solid light-dark(#878991, #747682);
   border-radius: 11px;
   width: 100%;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   background: var(--surface);
   padding: 11px 12px;
   color: inherit;
@@ -807,7 +827,7 @@ article tr {
 }
 @media (max-width: 940px) {
   .matches a {
-    padding: 8px;
+    padding: 11px;
   }
 }
 .web-example {
@@ -966,5 +986,94 @@ article tr {
   }
   .why td:last-child {
     color: var(--muted);
+  }
+}
+
+.toc-toggle {
+  display: none;
+}
+:is(.ctas, .try-web, .tools, footer) a,
+.customize,
+.learn a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+article summary {
+  min-height: 44px;
+  padding: 10px 0;
+}
+@media (max-width: 940px) {
+  .toc-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .toc-toggle::after {
+    content: '+';
+  }
+  .toc-toggle[aria-expanded='true']::after {
+    content: '−';
+  }
+  .toc-toggle[aria-expanded='false'] + nav {
+    display: none;
+  }
+  .lookup {
+    margin-bottom: 4px;
+  }
+  .tools {
+    gap: 4px 10px;
+  }
+  .tools > button[data-copy] {
+    padding-inline: 14px;
+  }
+  .docs-layout {
+    gap: 18px;
+  }
+  .matches a {
+    min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .phone-picker {
+    display: flex;
+    width: fit-content;
+    margin: 0 auto 20px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 32px;
+  }
+  .phones[data-phone='ios'] .android,
+  .phones[data-phone='android'] .ios,
+  .device small {
+    display: none;
+  }
+  .phones .device {
+    width: 218px;
+    margin: 0;
+  }
+  .phones .screen {
+    transform: none;
+  }
+  .modes {
+    margin-top: 24px;
+  }
+  .snippet pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 16px;
+  }
+  .snippet code {
+    font-size: 13px;
+  }
+}
+@media (pointer: coarse) {
+  aside a,
+  header a {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
