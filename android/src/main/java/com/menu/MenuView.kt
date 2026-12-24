@@ -872,6 +872,8 @@ class MenuView(context: Context) : FrameLayout(context) {
             )
         }
         
+        // Exclude the Back header and choose independently of keyboard touch mode.
+        val initialRow = menuItems.indexOfFirst { !it.disabled }.coerceAtLeast(0)
         menuItems.forEachIndexed { index, item ->
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
@@ -913,7 +915,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setMargins(0, 16, 0, 16)
                 }
                 gravity = Gravity.CENTER_VERTICAL
-                if (index == 0) tag = firstRowTag
+                if (index == initialRow) tag = initialRowTag
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
                 isEnabled = enabled
                 isFocusable = enabled
@@ -1135,15 +1137,12 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun focusFirstAction(host: View, keyboard: Boolean) {
         host.post {
             if (content !== host || !host.isAttachedToWindow) return@post
-            val target = host.getFocusables(View.FOCUS_FORWARD).firstOrNull {
-                it.isEnabled && it.isClickable
-            }
-            if (keyboard) target?.requestFocus()
+            val target = host.findViewWithTag<View>(initialRowTag) ?: return@post
+            if (keyboard && target.isEnabled) target.requestFocus()
             val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
             if (manager.isTouchExplorationEnabled) {
                 // Disabled rows can still be read. Keep keyboard focus on enabled actions only.
-                val readable = target ?: host.findViewWithTag<View>(firstRowTag) ?: host
-                readable.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+                target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
             }
         }
     }
@@ -1174,7 +1173,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     companion object {
-        private val firstRowTag = Any()
+        private val initialRowTag = Any()
         /** WCAG 2.2 minimum target size, in dp. Applied to hit-testing only. */
         private const val MIN_TOUCH_TARGET_DP = 48f
         private const val DEFAULT_MENU_HINT = "Opens a menu"
