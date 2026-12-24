@@ -99,13 +99,31 @@ Our pre-commit hooks verify that the linter and tests pass when committing.
 
 ### Publishing to npm
 
-We use [release-it](https://github.com/release-it/release-it) to make it easier to publish new versions. It handles common tasks like bumping version based on semver, creating tags and releases etc.
+Push a branch named `release/<version>` **only when ready to publish**. Creating
+the remote branch triggers [Release](.github/workflows/release.yml) immediately.
+Start from the latest main with the previous release commit merged in. Leave
+the version and changelog edits to the workflow.
 
-To publish new versions, run the following:
+| Branch | npm version | npm tag |
+| --- | --- | --- |
+| `release/1.2.3` | `1.2.3` | `latest` |
+| `release/1.3.0-beta.1` | `1.3.0-beta.1` | `beta` |
+| `release/v1.3.0-rc.2` | `1.3.0-rc.2` | `rc` |
 
-```sh
-yarn release
-```
+After lint, type checks, tests and a build, release-it updates `package.json`
+and `CHANGELOG.md` from conventional commits. Stable notes cover changes since
+the last stable tag. The workflow pushes the release commit and tag together,
+publishes through npm trusted publishing, then creates the GitHub release.
+Merge the release branch back into main to retain the version and changelog.
+
+For a retry, select the same branch under **Actions → Release → Run workflow**.
+Manual runs default to a preview. Uncheck **dry-run** to publish. If the tag
+already exists, publishing requires the branch to still point at that tag.
+Published versions cannot be overwritten. Use a new version branch for changes.
+
+The npm trusted publisher must match `sbaiahmed1/react-native-menus`,
+`release.yml` and the GitHub environment `npm`, restricted to `release/*`
+branches. No npm token is needed.
 
 ### Scripts
 

@@ -93,6 +93,7 @@
     "@types/react": "^19.1.1",
     "@types/react-dom": "^19.2.0",
     "commitlint": "^19.8.1",
+    "conventional-changelog-conventionalcommits": "^7.0.2",
     "del-cli": "^6.0.0",
     "eslint": "^9.35.0",
     "eslint-config-prettier": "^10.1.8",
@@ -106,6 +107,7 @@
     "react-native-builder-bob": "^0.40.13",
     "react-native-web": "~0.21.0",
     "release-it": "^21.0.2",
+    "semver": "^7.6.0",
     "turbo": "^2.5.6",
     "typescript": "^5.9.2"
   },
@@ -145,7 +147,58 @@
     "plugins": {
       "@release-it/conventional-changelog": {
         "preset": {
-          "name": "angular"
+          "name": "conventionalcommits",
+          "types": [
+            {
+              "type": "feat",
+              "section": "Features"
+            },
+            {
+              "type": "fix",
+              "section": "Bug Fixes"
+            },
+            {
+              "type": "perf",
+              "section": "Performance Improvements"
+            },
+            {
+              "type": "revert",
+              "section": "Reverts"
+            },
+            {
+              "type": "docs",
+              "section": "Documentation"
+            },
+            {
+              "type": "refactor",
+              "hidden": true
+            },
+            {
+              "type": "test",
+              "hidden": true
+            },
+            {
+              "type": "build",
+              "hidden": true
+            },
+            {
+              "type": "ci",
+              "hidden": true
+            },
+            {
+              "type": "chore",
+              "hidden": true
+            },
+            {
+              "type": "style",
+              "hidden": true
+            }
+          ]
+        },
+        "infile": "CHANGELOG.md",
+        "header": "# Changelog",
+        "writerOpts": {
+          "generateOn": "neverSplitAtTags"
         }
       }
     }

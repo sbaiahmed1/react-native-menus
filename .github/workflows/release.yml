@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    branches: ['release/*']
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Preview the branch version and changelog without publishing
+        type: boolean
+        default: true
+
+concurrency:
+  group: npm-release
+  queue: max
+
+permissions: {}
+
+jobs:
+  release:
+    if: github.repository == 'sbaiahmed1/react-native-menus' && github.ref_type == 'branch' && startsWith(github.ref, 'refs/heads/release/') && !github.event.deleted
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      LEFTHOOK: '0'
+      DRY_RUN: ${{ inputs.dry-run || false }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - run: |
+          corepack enable
+          yarn install --immutable
+          npm install -g npm@11.20.0
+
+      - name: Resolve branch version and npm channel
+        run: |
+          npm view react-native-menus versions dist-tags --json > "$RUNNER_TEMP/registry.json"
+          node .github/release.cjs >> "$GITHUB_ENV"
+
+      - name: Check release source
+        if: env.PUBLISHED != 'true'
+        run: |
+          if git show-ref --verify --quiet "refs/tags/v$VERSION"; then
+            # A previous attempt pushed the tag but failed to publish.
+            test "$(git rev-parse "v$VERSION^{commit}")" = "$(git rev-parse HEAD)"
+            test "$(node -p "require('./package.json').version")" = "$VERSION"
+            echo "RETRY=true" >> "$GITHUB_ENV"
+          else
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          fi
+
+      - name: Verify and build
+        if: env.PUBLISHED != 'true'
+        run: |
+          yarn lint
+          yarn typecheck
+          yarn test --maxWorkers=2
+          yarn prepare
+
+      - name: Update package.json and CHANGELOG.md
+        if: env.PUBLISHED != 'true' && env.RETRY != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          args=(--ci --no-npm.publish --npm.skipChecks --no-github.release --no-git.push)
+          if [[ "$CHANNEL" == latest ]]; then args+=("--git.tagExclude=*[-]*"); fi
+          if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
+          yarn release "$VERSION" "${args[@]}"
+
+      - name: Push release commit and tag together, then publish with OIDC
+        if: env.PUBLISHED != 'true' && !inputs.dry-run
+        run: |
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
+          test "$(git rev-parse "v$VERSION^{commit}")" = "$(git rev-parse HEAD)"
+          git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/v$VERSION"
+          npm publish --tag "$CHANNEL" --ignore-scripts
+
+      - name: Create GitHub release from changelog
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
+          git show "refs/tags/v$VERSION:CHANGELOG.md" |
+            awk '/^## / && ++n == 2 {exit} n == 1 {print}' > "$RUNNER_TEMP/notes.md"
+          grep -F "[$VERSION]" "$RUNNER_TEMP/notes.md"
+          args=()
+          if [[ "$CHANNEL" != latest ]]; then args+=(--prerelease); fi
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${args[@]}"

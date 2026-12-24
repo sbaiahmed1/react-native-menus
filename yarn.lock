@@ -11962,6 +11962,7 @@ __metadata:
     "@types/react": ^19.1.1
     "@types/react-dom": ^19.2.0
     commitlint: ^19.8.1
+    conventional-changelog-conventionalcommits: ^7.0.2
     del-cli: ^6.0.0
     eslint: ^9.35.0
     eslint-config-prettier: ^10.1.8
@@ -11975,6 +11976,7 @@ __metadata:
     react-native-builder-bob: ^0.40.13
     react-native-web: ~0.21.0
     release-it: ^21.0.2
+    semver: ^7.6.0
     turbo: ^2.5.6
     typescript: ^5.9.2
   peerDependencies:
