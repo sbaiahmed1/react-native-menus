@@ -9,7 +9,6 @@ internal data class MenuEntry(
     val androidIcon: String?,
     val iconSize: Int,
     val subtitle: String?,
-    val mixed: Boolean,
     val disabled: Boolean,
     val destructive: Boolean,
     val separatorBefore: Boolean,
@@ -28,7 +27,6 @@ internal data class MenuEntry(
         iconSize = if (item.hasKey("iconSize") && !item.isNull("iconSize") && item.getInt("iconSize") > 0)
             item.getInt("iconSize").coerceIn(12, 48) else 22,
         subtitle = item.getString("subtitle"),
-        mixed = item.flag("mixed"),
         disabled = item.flag("disabled"),
         destructive = item.flag("destructive"),
         separatorBefore = item.flag("separatorBefore"),

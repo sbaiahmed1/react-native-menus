@@ -8,15 +8,18 @@ export interface MenuItem
   children?: readonly MenuItem[];
 }
 
+// The native trigger label follows the effective selection, including item overrides.
 export function selectionProps(
-  selectedIdentifier?: string,
-  selectedIdentifiers?: readonly string[]
+  items: readonly NativeMenuItem[],
+  multiple: boolean
 ) {
-  const multiple = selectedIdentifiers !== undefined;
+  const checked = items.filter((item) => item.checked);
+  const selectedIdentifier =
+    checked.length === 1 ? checked[0]?.identifier : undefined;
   return {
     multiple,
-    hasSelectedIdentifier: !multiple && selectedIdentifier !== undefined,
-    selectedIdentifier: multiple ? undefined : selectedIdentifier,
+    hasSelectedIdentifier: selectedIdentifier !== undefined,
+    selectedIdentifier,
   };
 }
 
