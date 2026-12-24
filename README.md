@@ -57,7 +57,7 @@ In an inbox, select **Unread** and **Pinned**, then open **Labels** and choose *
 
 ## Installation
 
-**Release note.** [npm 0.5.1](https://www.npmjs.com/package/react-native-menus/v/0.5.1) supports iOS and Android. Web, nested menus, and multi-select are available on `main` and in the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/). They are not included in 0.5.1.
+**New in [0.6.0](https://www.npmjs.com/package/react-native-menus/v/0.6.0)** — Web support, nested menus, and multi-select. Try them in the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/).
 
 ```sh
 npm install react-native-menus
