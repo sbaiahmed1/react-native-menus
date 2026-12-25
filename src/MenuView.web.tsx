@@ -181,10 +181,15 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
             if (!event.isPrimary || event.button !== 0) return;
             suppressClick.current = false;
             if (!hold || inactive) return;
+            // The pointer path crosses shadow boundaries, but scroll events
+            // stay inside their own root. Listen once per root on that path.
+            const path = event.nativeEvent.composedPath();
+            const ancestors = path.slice(path.indexOf(event.currentTarget));
+            const roots = ancestors.filter(
+              (node) => node instanceof Document || node instanceof ShadowRoot
+            );
             function cancelOnScroll({ target }: Event) {
-              if (target instanceof Node && target.contains(trigger.current)) {
-                cancelHold();
-              }
+              if (target && ancestors.includes(target)) cancelHold();
             }
             const timer = window.setTimeout(() => open(), 500);
             pointer.current = {
@@ -195,11 +200,15 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
                 window.clearTimeout(timer);
                 pointer.current = null;
                 window.removeEventListener('blur', cancelHold);
-                document.removeEventListener('scroll', cancelOnScroll, true);
+                for (const root of roots) {
+                  root.removeEventListener('scroll', cancelOnScroll, true);
+                }
               },
             };
             window.addEventListener('blur', cancelHold);
-            document.addEventListener('scroll', cancelOnScroll, true);
+            for (const root of roots) {
+              root.addEventListener('scroll', cancelOnScroll, true);
+            }
           }}
           onPointerMove={(event) => {
             const start = pointer.current;
