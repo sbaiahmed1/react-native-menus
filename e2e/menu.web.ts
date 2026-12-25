@@ -120,6 +120,65 @@ test('typeahead stays in the active submenu and includes inline actions', async 
   await expect(page.getByTestId('unread')).toBeFocused();
 });
 
+test('typeahead accepts AltGr characters at the start and within a title', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByRole('button', { name: 'Cities' }).press('Enter');
+  const letter = { key: 'ł', ctrlKey: true, altKey: true };
+  const altGr = { ...letter, modifierAltGraph: true };
+  const london = page.getByTestId('london');
+  await london.dispatchEvent('keydown', letter);
+  await expect(london).toBeFocused();
+  await london.dispatchEvent('keydown', altGr);
+  await expect(page.getByTestId('lodz')).toBeFocused();
+
+  await page.keyboard.press('Home');
+  await page.keyboard.press('p');
+  const paris = page.getByTestId('paris');
+  await expect(paris).toBeFocused();
+  await paris.dispatchEvent('keydown', { key: 'Control', ctrlKey: true });
+  await paris.dispatchEvent('keydown', { ...altGr, key: 'AltGraph' });
+  await paris.dispatchEvent('keydown', altGr);
+  await expect(page.getByTestId('plock')).toBeFocused();
+});
+
+test('Space narrows a multiword search and Enter activates the match', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByRole('button', { name: 'Cities' }).press('Enter');
+  await page.keyboard.type('new');
+  await expect(page.getByTestId('new-delhi')).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('y');
+  await expect(page.getByTestId('new-york')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
+test('Space activates the focused row when only a disabled title could match', async ({
+  page,
+}) => {
+  const trigger = page.getByTestId('folder-picker');
+  await trigger.press('Enter');
+  await page.keyboard.type('market');
+  await page.keyboard.press('Space');
+  await expect(trigger).toHaveAccessibleName('Move to folder, Marketing');
+});
+
+test('Space activates a multiword match after the search expires', async ({
+  page,
+}) => {
+  const trigger = page.getByTestId('folder-picker');
+  await trigger.press('Enter');
+  await page.keyboard.type('meeting');
+  await expect(page.getByTestId('meeting-notes')).toBeFocused();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Space');
+  await expect(trigger).toHaveAccessibleName('Move to folder, Meeting Notes');
+});
+
 test('typeahead ignores shortcuts and composition and leaves Space available', async ({
   page,
 }) => {

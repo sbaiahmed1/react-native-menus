@@ -274,6 +274,7 @@ Submenus remain the default. Use `iosDisplayInline` for an iOS-only section. Eit
 Open the [folder picker](example/src/App.tsx) or the [Typeahead playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=typeahead) and type **mar**. Focus moves to **Marketing**, skipping the disabled **Market Research** row. The menu scrolls to the match and keeps the current selection. Press Enter to activate the focused row.
 
 - Matching uses the start of each item's `title` and ignores case. Pause for 700 ms to start a new search.
+- Type **meeting n** in the folder picker to find **Meeting Notes**. Space continues a search only if an enabled title matches what you typed plus the space. Otherwise, it activates the focused row.
 - Press the same letter repeatedly to cycle through matching rows and wrap to the first one.
 - Each submenu has its own search. Inline children participate in the current level. Headings, disabled rows and the Back button are skipped.
 

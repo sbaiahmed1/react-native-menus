@@ -22,6 +22,18 @@ export default function MenuFixture() {
     <>
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
       <MenuView
+        menuItems={[
+          { identifier: 'london', title: 'London' },
+          { identifier: 'lodz', title: 'Łódź' },
+          { identifier: 'new-delhi', title: 'New Delhi' },
+          { identifier: 'new-york', title: 'New York' },
+          { identifier: 'paris', title: 'Paris' },
+          { identifier: 'plock', title: 'Płock' },
+        ]}
+      >
+        <Text>Cities</Text>
+      </MenuView>
+      <MenuView
         selectedIdentifier="current"
         menuItems={[
           {
