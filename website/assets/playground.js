@@ -609,7 +609,7 @@
     pop.replaceChildren();
     const current = stack.at(-1);
     pop.setAttribute('aria-label', current?.title || props.title || caption);
-    function heading(text, back = false) {
+    function heading(text, back = false, container = pop) {
       const el = document.createElement(back ? 'button' : 'div');
       el.className = 'group';
       el.textContent = (back ? '‹  ' : '') + text;
@@ -621,15 +621,35 @@
           render();
           pop.querySelector('button:enabled')?.focus();
         };
+      } else {
+        // The menu or inline group already carries this accessible name.
+        el.setAttribute('aria-hidden', 'true');
       }
-      pop.append(el);
+      container.append(el);
     }
     if (current) heading(current.title, true);
     else if (props.title) heading(props.title);
-    function row(n) {
+    function itemState(n) {
+      const selected =
+        n.role === 'radio'
+          ? n.identifier === sortBy
+          : chosen.includes(n.identifier);
+      return n.state ?? (selected ? 'on' : 'off');
+    }
+    function rows(items, container) {
+      const inferRadio =
+        mode === 'single' &&
+        items.filter((n) => !n.children && itemState(n) === 'on').length <= 1;
+      items.forEach((n) => row(n, container, inferRadio));
+    }
+    function row(n, container, inferRadio) {
       if (!android && n.children && n.iosDisplayInline && !n.disabled) {
-        heading(n.title);
-        n.children.forEach(row);
+        const group = document.createElement('div');
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', n.title);
+        heading(n.title, false, group);
+        rows(n.children, group);
+        container.append(group);
         return;
       }
       const b = document.createElement('button');
@@ -637,14 +657,10 @@
       b.tabIndex = -1;
       b.classList.toggle('sep', !!n.separatorBefore);
       b.classList.toggle('danger', !!n.destructive);
-      const selected =
-        n.role === 'radio'
-          ? n.identifier === sortBy
-          : chosen.includes(n.identifier);
-      const state = n.state ?? (selected ? 'on' : 'off');
+      const state = itemState(n);
       const role =
         n.role ??
-        (mode === 'single' && state !== 'mixed'
+        (inferRadio && state !== 'mixed'
           ? 'radio'
           : mode === 'action' && !n.state
             ? 'action'
@@ -683,7 +699,7 @@
       if (n.children) mark.textContent = '›';
       else if (state === 'mixed') mark.textContent = '−';
       else if (android && n.role === 'radio')
-        mark.textContent = selected ? '◉' : '○';
+        mark.textContent = state === 'on' ? '◉' : '○';
       else if (android && n.role === 'checkbox')
         mark.textContent = state === 'on' ? '☑' : '☐';
       else if (state === 'on') mark.textContent = '✓';
@@ -713,9 +729,9 @@
         if (opened) all('.pop button')[idx]?.focus({ preventScroll: true });
         else trigger.focus({ preventScroll: true });
       };
-      pop.append(b);
+      container.append(b);
     }
-    (current?.children ?? tree).forEach(row);
+    rows(current?.children ?? tree, pop);
     positionMenu();
     feedback.textContent = props.disabled
       ? 'Trigger disabled'
@@ -748,10 +764,15 @@
     );
     pop.style.transform = `translate(${Math.min(dx, Math.max(-dx, x))}px,${y}px)`;
   }
-  function toggle() {
-    stack = [];
-    opened = !opened;
-    render();
+  function setOpen(value, fromEnd = false) {
+    if (opened !== value) {
+      stack = [];
+      opened = value;
+      render();
+    }
+    if (opened) {
+      (all('.pop button:enabled').at(fromEnd ? -1 : 0) ?? pop).focus();
+    }
   }
   let pointer = null;
   let suppressClick = false;
@@ -767,13 +788,13 @@
   trigger.onclick = (e) => {
     if (suppressClick && e.detail !== 0) return;
     if (hasPrimaryPress() && !opened) return readMessage();
-    if (!e.detail) {
-      if (!opened) toggle();
-      pop.querySelector('button:enabled')?.focus();
-    } else if (hasPrimaryPress() || props.activationMode === 'press') toggle();
+    if (!e.detail) setOpen(true);
+    else if (hasPrimaryPress() || props.activationMode === 'press')
+      setOpen(!opened);
   };
   trigger.onkeydown = (e) => {
     if (e.key === 'Escape') cancelHold();
+    if (e.key === 'Tab' && opened) setOpen(false);
     if (
       e.key === 'ArrowDown' ||
       e.key === 'ArrowUp' ||
@@ -781,15 +802,12 @@
       (e.shiftKey && e.key === 'F10')
     ) {
       e.preventDefault();
-      if (!opened) toggle();
-      all('.pop button:enabled')
-        .at(e.key === 'ArrowUp' ? -1 : 0)
-        ?.focus();
+      setOpen(true, e.key === 'ArrowUp');
     }
   };
   pop.onkeydown = (e) => {
     if (e.key === 'Tab') {
-      toggle();
+      setOpen(false);
       trigger.focus();
       return;
     }
@@ -810,7 +828,7 @@
   trigger.oncontextmenu = (e) => {
     e.preventDefault();
     if (hasPrimaryPress() && !props.disabled && !opened) {
-      toggle();
+      setOpen(true);
     }
   };
   trigger.onpointerdown = (e) => {
@@ -822,7 +840,7 @@
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        timer: setTimeout(toggle, 500),
+        timer: setTimeout(() => setOpen(!opened), 500),
       };
     }
   };
@@ -846,11 +864,11 @@
       !trigger.contains(e.target) &&
       !e.composedPath().includes(pop)
     )
-      toggle();
+      setOpen(false);
   };
   stage.onkeydown = (e) => {
     if (e.key === 'Escape' && opened) {
-      toggle();
+      setOpen(false);
       trigger.focus();
     }
   };

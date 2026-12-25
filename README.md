@@ -329,6 +329,8 @@ The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLab
 
 With `onPrimaryPress` in long-press mode, name the row for its primary action. Screen reader activation runs that action. TalkBack exposes long-click and expand actions for the menu. VoiceOver users can double-tap and hold, or choose **Open menu** from the Actions rotor when [programmatic opening](#programmatic-control) is available. On web, use Shift+F10, Arrow Up or Arrow Down for the menu. Use `menuAccessibilityHint` to customize the menu instructions.
 
+On iOS, a checkbox or radio button's selection guidance precedes any custom `accessibilityHint`. On web, if `state` overrides would leave multiple radio buttons checked, rows without an explicit `role` are announced as checkboxes. All checkmarks are preserved.
+
 The default minimum hit area is 44 pt on iOS and 48 dp on Android. Android dialogs move accessibility focus into the menu and return it to the trigger on dismissal. Keep item titles meaningful even when you supply a custom label because UIKit's handling of item labels can vary.
 
 Use unique identifiers across all levels. Native development builds warn about duplicates. Android custom menus follow system appearance and the trigger’s layout direction. Use the arrow keys to move through rows, Enter to activate, and Escape to go back or dismiss. The horizontal submenu keys reverse in RTL layouts.

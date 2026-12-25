@@ -24,6 +24,26 @@ test('controlled selection, refs and focus restoration', async ({ page }) => {
   ).toBeFocused();
 });
 
+test('state overrides preserve all checks without announcing two selected radios', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByRole('button', { name: 'State overrides' }).click();
+  const choices = page.getByTestId('choices');
+  await expect(choices).toHaveRole('menuitem');
+  await choices.press('ArrowRight');
+  for (const id of ['current', 'extra']) {
+    await expect(page.getByTestId(id)).toHaveRole('menuitemcheckbox');
+    await expect(page.getByTestId(id)).toBeChecked();
+  }
+  const labelInset = (id: string) =>
+    page
+      .getByTestId(id)
+      .locator('span:last-of-type')
+      .evaluate((label: HTMLElement) => label.offsetLeft);
+  expect(await labelInset('choices')).toEqual(await labelInset('current'));
+});
+
 test('one menu keeps checkboxes, radio choices and actions independent', async ({
   page,
 }) => {

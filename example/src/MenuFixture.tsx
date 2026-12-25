@@ -21,6 +21,21 @@ export default function MenuFixture() {
   return (
     <>
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
+      <MenuView
+        selectedIdentifier="current"
+        menuItems={[
+          {
+            identifier: 'choices',
+            title: 'Choices',
+            children: [
+              { identifier: 'current', title: 'Current' },
+              { identifier: 'extra', title: 'Extra', state: 'on' },
+            ],
+          },
+        ]}
+      >
+        <Text>State overrides</Text>
+      </MenuView>
       <dialog ref={dialog} dir="rtl">
         <button onClick={() => setDisabled(!disabled)}>Toggle disabled</button>
         <button onClick={() => setHold(!hold)}>Toggle long press</button>
