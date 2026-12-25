@@ -195,6 +195,29 @@ test('scrolling elsewhere preserves taps and holds', async ({ page }) => {
   await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 0');
 });
 
+test('scrolling on either side of a shadow root cancels a hold', async ({
+  page,
+}) => {
+  await page.locator('#root').evaluate((root) => {
+    const host = document.createElement('div');
+    root.before(host);
+    host.attachShadow({ mode: 'open' }).append(root);
+  });
+  const row = page.getByTestId('message-trip');
+  const counts = page.getByTestId('message-counts');
+  await page.clock.install();
+  for (const scroller of [page.locator('body'), page.locator('#root')]) {
+    await row.hover();
+    await page.mouse.down();
+    await scroller.dispatchEvent('scroll', { bubbles: false, composed: false });
+    await page.clock.fastForward(650);
+    await page.mouse.up();
+    await expect(counts).toHaveText('Reads 0 · Menus 0 · Actions 0');
+  }
+  await row.click();
+  await expect(counts).toHaveText('Reads 1 · Menus 0 · Actions 0');
+});
+
 test('cancelling a pending hold also cancels its click', async ({ page }) => {
   const row = page.getByTestId('message-trip');
   await row.scrollIntoViewIfNeeded();
