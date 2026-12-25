@@ -1,4 +1,7 @@
 {
   "extends": "./tsconfig",
+  "compilerOptions": {
+    "customConditions": []
+  },
   "exclude": ["example", "lib", "e2e", "playwright.config.ts"]
 }

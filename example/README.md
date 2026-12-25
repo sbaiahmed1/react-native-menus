@@ -8,6 +8,7 @@ Try the menus in a browser or an [Expo](https://docs.expo.dev/) development buil
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
 - **[Keyboard typeahead](../README.md#keyboard-typeahead)** — Open **Move to** under **Long menus** on web or Android with a keyboard. Type **mar** to scroll to Marketing while Accounting stays selected. Press Enter to select Marketing. Reopen and press **m** repeatedly to cycle past the disabled Market Research folder.
 - **[Touch search](../README.md#touch-search)** — Open **Move to** and tap **Search folders**. Enter **market** to see a disabled Market Research alongside Marketing. Clear the query, type **notes** and tap Meeting Notes. Reopen search and cancel to check that the choice persists.
+- **Large menus** — Turn on **Use 1,000 folders**. Open **Move to**, tap **Search folders** and type **folder 999** to reach the last item. Switching lists resets the selection to the first folder.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
 
 See the **market** search results on [iOS](../docs/touch-search/ios.png), [Android](../docs/touch-search/android.png) and [web](../docs/touch-search/web.png).

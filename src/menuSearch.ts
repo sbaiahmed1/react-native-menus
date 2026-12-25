@@ -1,5 +1,6 @@
 import {
   createAccessibleLevelResolver,
+  type AccessibleItem,
   type MenuItem,
   type SelectionOptions,
 } from './menuItems';
@@ -30,16 +31,14 @@ export function searchAction(
   };
 }
 
-type ResolvedItem = ReturnType<
-  ReturnType<typeof createAccessibleLevelResolver>
->[number];
+export type SearchRow = AccessibleItem & { path: string; group: number };
 
 export function searchRows(
   items: readonly MenuItem[],
   options: SelectionOptions = {}
 ) {
   const resolve = createAccessibleLevelResolver(options);
-  const rows: (ResolvedItem & { path: string; group: number })[] = [];
+  const rows: SearchRow[] = [];
   let nextGroup = 0;
   function visit(level: readonly MenuItem[], path: string) {
     // Distinct sibling lists can share a title, or have no title at all.
@@ -59,8 +58,6 @@ export function searchRows(
   visit(items, '');
   return rows;
 }
-
-export type SearchRow = ReturnType<typeof searchRows>[number];
 
 export function filterRows(rows: SearchRow[], query: string) {
   const text = query.trim().toLowerCase();

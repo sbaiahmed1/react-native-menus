@@ -1,15 +1,14 @@
-import type { ViewProps, HostComponent, HostInstance } from 'react-native';
-import { codegenNativeComponent, codegenNativeCommands } from 'react-native';
 import type {
-  BubblingEventHandler,
-  DirectEventHandler,
-  WithDefault,
-  Int32,
-} from 'react-native/Libraries/Types/CodegenTypesNamespace';
+  CodegenTypes,
+  ViewProps,
+  HostComponent,
+  HostInstance,
+} from 'react-native';
+import { codegenNativeComponent, codegenNativeCommands } from 'react-native';
 
 export interface NativeMenuItem {
   /** One-based index into the flattened list, or zero at the root. */
-  parent: Int32;
+  parent: CodegenTypes.Int32;
   /** Explicit leaf role. Absent for submenus and legacy rows. */
   role?: string;
   checked: boolean;
@@ -43,7 +42,7 @@ export interface NativeMenuItem {
   /** Drawable in the app, or a public android: drawable. */
   androidIcon?: string;
   /** Requested icon size in points or dp, bounded to 12–48. */
-  iconSize?: Int32;
+  iconSize?: CodegenTypes.Int32;
   /**
    * What a screen reader announces for this item, replacing the visible text.
    * Defaults to `title`, followed by `subtitle` when present.
@@ -74,7 +73,10 @@ export interface MenuSelectEvent {
 
 export interface NativeProps extends ViewProps {
   title?: string;
-  themeVariant?: WithDefault<'light' | 'dark' | 'system', 'system'>;
+  themeVariant?: CodegenTypes.WithDefault<
+    'light' | 'dark' | 'system',
+    'system'
+  >;
   color?: string;
   checkedColor?: string;
   uncheckedColor?: string;
@@ -82,29 +84,35 @@ export interface NativeProps extends ViewProps {
   multiple?: boolean;
   /** Fabric string props collapse absent and explicitly empty values. */
   hasSelectedIdentifier?: boolean;
-  iosElementSize?: WithDefault<'auto' | 'small' | 'medium' | 'large', 'auto'>;
-  androidMenuWidth?: Int32;
-  androidMenuMaxHeight?: Int32;
-  androidMenuCornerRadius?: Int32;
-  androidMenuElevation?: Int32;
-  menuOffsetX?: Int32;
-  menuOffsetY?: Int32;
+  iosElementSize?: CodegenTypes.WithDefault<
+    'auto' | 'small' | 'medium' | 'large',
+    'auto'
+  >;
+  androidMenuWidth?: CodegenTypes.Int32;
+  androidMenuMaxHeight?: CodegenTypes.Int32;
+  androidMenuCornerRadius?: CodegenTypes.Int32;
+  androidMenuElevation?: CodegenTypes.Int32;
+  menuOffsetX?: CodegenTypes.Int32;
+  menuOffsetY?: CodegenTypes.Int32;
 
   /** Preferred trigger alignment on iOS and in Android tooltip mode. */
-  menuAlignment?: WithDefault<'auto' | 'start' | 'center' | 'end', 'auto'>;
+  menuAlignment?: CodegenTypes.WithDefault<
+    'auto' | 'start' | 'center' | 'end',
+    'auto'
+  >;
   selectedIdentifier?: string;
   disabled?: boolean;
-  androidDisplayMode?: WithDefault<'dialog' | 'tooltip', 'dialog'>;
+  androidDisplayMode?: CodegenTypes.WithDefault<'dialog' | 'tooltip', 'dialog'>;
   /** Additional selection feedback. Device settings still apply. */
-  hapticFeedback?: WithDefault<'none' | 'selection', 'none'>;
+  hapticFeedback?: CodegenTypes.WithDefault<'none' | 'selection', 'none'>;
   hapticOnOpen?: boolean;
-  activationMode?: WithDefault<'press' | 'longPress', 'press'>;
+  activationMode?: CodegenTypes.WithDefault<'press' | 'longPress', 'press'>;
   /** Fabric event listeners aren't available as props to the native trigger. */
   hasPrimaryPress?: boolean;
-  onPrimaryPress?: DirectEventHandler<null>;
-  onMenuOpen?: DirectEventHandler<null>;
-  onMenuClose?: DirectEventHandler<null>;
-  onMenuSelect?: BubblingEventHandler<MenuSelectEvent>;
+  onPrimaryPress?: CodegenTypes.DirectEventHandler<null>;
+  onMenuOpen?: CodegenTypes.DirectEventHandler<null>;
+  onMenuClose?: CodegenTypes.DirectEventHandler<null>;
+  onMenuSelect?: CodegenTypes.BubblingEventHandler<MenuSelectEvent>;
   /**
    * Expands the trigger's *hit area* to at least 44pt (iOS) / 48dp (Android) when the
    * rendered view is smaller, satisfying WCAG 2.2 target-size guidance.
@@ -112,7 +120,7 @@ export interface NativeProps extends ViewProps {
    * This only affects touch and accessibility hit-testing — it never changes layout, so
    * nothing moves on screen. Set to `false` to opt out.
    */
-  enforceMinimumTouchTarget?: WithDefault<boolean, true>;
+  enforceMinimumTouchTarget?: CodegenTypes.WithDefault<boolean, true>;
   /**
    * Announced after the trigger's label to explain what activating it does.
    * Defaults to a platform-appropriate phrase such as "Opens a menu".
@@ -120,10 +128,13 @@ export interface NativeProps extends ViewProps {
   menuAccessibilityHint?: string;
 }
 
-// The ref a host component hands back.
-type MenuViewRef = HostInstance;
-
 type ComponentType = HostComponent<NativeProps>;
+// Standard RN types include the component instance. Strict RN types only
+// expose the host instance and resolve ComponentRef to never.
+type MenuViewRef =
+  React.ComponentRef<ComponentType> extends never
+    ? HostInstance
+    : React.ComponentRef<ComponentType>;
 
 /**
  * Two incompatible requirements meet here, so read before changing:

@@ -25,6 +25,12 @@ export function selectionProps(
   };
 }
 
+type ResolvedItem = Omit<MenuItem, 'children' | 'state'> & {
+  checked: boolean;
+  mixed: boolean;
+  keepOpenOnSelect: boolean;
+};
+
 export function createLevelResolver(
   selectedIdentifiers?: readonly string[],
   keepOpenOnSelect = false,
@@ -34,7 +40,7 @@ export function createLevelResolver(
     selectedIdentifiers ??
       (selectedIdentifier !== undefined ? [selectedIdentifier] : [])
   );
-  return (items: readonly MenuItem[]) => {
+  return (items: readonly MenuItem[]): ResolvedItem[] => {
     // Resolve each sibling group independently. Explicit state wins over IDs,
     // then menu order breaks ties if the caller supplies conflicting choices.
     let radio = -1;
@@ -70,6 +76,11 @@ export interface SelectionOptions {
   keepOpenOnSelect?: boolean;
 }
 
+export type AccessibleItem = ResolvedItem & {
+  indicatorRole: MenuItem['role'];
+  role: NonNullable<MenuItem['role']>;
+};
+
 // Search and web announce the same roles. Preserve the explicit role separately
 // so the web menu can still draw the original indicator for legacy items.
 export function createAccessibleLevelResolver({
@@ -85,7 +96,7 @@ export function createAccessibleLevelResolver({
   const single =
     selectedIdentifier !== undefined && selectedIdentifiers === undefined;
   const controlled = single || selectedIdentifiers !== undefined;
-  return (items: readonly MenuItem[]) => {
+  return (items: readonly MenuItem[]): AccessibleItem[] => {
     const rows = resolve(items);
     // Explicit overrides may check several rows in a single-select menu.
     const inferRadio =

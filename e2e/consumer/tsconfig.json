@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {},
+    "customConditions": [],
+    "types": ["react"],
+    "skipLibCheck": false
+  },
+  "include": ["./menu.tsx"]
+}
