@@ -20,11 +20,11 @@ Use the [browser suite](../e2e/menu.web.ts) and the [example app](../example/REA
 
 [Inbox filters](../example/src/AdvancedMenu.tsx) demonstrates [actions, checkboxes and radio buttons](../README.md#inbox-filters) in one controlled menu. Check that Pinned and Unread toggle independently and only one of Date and Name is selected under Sort. Done should dismiss the menu without a selection indicator. Reopen to verify the choices.
 
+## Inline sections across platforms
+
+[Inbox filters](../example/src/AdvancedMenu.tsx) uses [`displayInline`](../README.md#inline-sections) to show Priority, Urgent and Low directly inside Labels on all three platforms. Check that the keyboard moves from Personal to Urgent, skipping disabled Shared and the heading. In the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inline), turn off Inline section to restore the default submenu or enable Inline on iOS for the original iOS-only behavior.
+
 ## Proposed features
-
-### Inline sections across platforms
-
-Allow the Priority heading and its Urgent and Low items to appear directly inside Labels on all three platforms. Keyboard navigation should skip the heading. Preserve `iosDisplayInline`, keep submenus as the default and update [capability reporting](../src/capabilities.ts).
 
 ### Keyboard typeahead
 

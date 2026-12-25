@@ -448,7 +448,9 @@ class MenuView(context: Context) : FrameLayout(context) {
             val previous = path.map { it.identifier }
             path.clear()
             for (id in previous) {
-                val next = currentItems().find { it.identifier == id && !it.disabled && it.children.isNotEmpty() } ?: break
+                val next = currentItems().find {
+                    it.identifier == id && !it.disabled && !it.isSection && it.children.isNotEmpty()
+                } ?: break
                 path.add(next)
             }
             if (roots.isEmpty()) close() else refreshLevel(preserveScroll = path.size == previous.size)
@@ -459,7 +461,20 @@ class MenuView(context: Context) : FrameLayout(context) {
         syncContentDescription()
     }
 
-    private fun currentItems() = path.lastOrNull()?.children ?: menuItems
+    // Expand only inline sections. Real submenus still own a separate navigation level.
+    private fun currentItems(): List<MenuEntry> {
+        val level = path.lastOrNull()?.children ?: menuItems
+        if (level.none { it.isSection }) return level
+        val rows = mutableListOf<MenuEntry>()
+        fun append(entries: List<MenuEntry>) {
+            for (entry in entries) {
+                rows.add(entry)
+                if (entry.isSection) append(entry.children)
+            }
+        }
+        append(level)
+        return rows
+    }
 
     private fun isSelected(id: String) = id in checkedItems
 
@@ -888,6 +903,25 @@ class MenuView(context: Context) : FrameLayout(context) {
         }
         
         menuItems.forEachIndexed { index, item ->
+            if (item.isSection) {
+                if (item.title.isNotEmpty()) rows.addView(TextView(context).apply {
+                    text = item.title
+                    setTextColor(getTextColor())
+                    textSize = 14f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setPaddingRelative(0, dp(12), 0, dp(4))
+                    isFocusable = false
+                    if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+                    contentDescription = item.accessibilityLabel?.takeIf { it.isNotEmpty() }
+                    accessibilityDelegate = object : View.AccessibilityDelegate() {
+                        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                            super.onInitializeAccessibilityNodeInfo(host, info)
+                            info.viewIdResourceName = item.testID?.ifEmpty { null } ?: item.identifier
+                        }
+                    }
+                })
+                return@forEachIndexed
+            }
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
             val indicator = when {
@@ -1167,7 +1201,8 @@ class MenuView(context: Context) : FrameLayout(context) {
                 host.findViewWithTag<View>(tag)?.takeIf { it.isEnabled }?.let { return it }
             }
             val items = currentItems()
-            val initial = items.firstOrNull { !it.disabled } ?: items.firstOrNull() ?: return null
+            val initial = items.firstOrNull { !it.isSection && !it.disabled }
+                ?: items.firstOrNull { !it.isSection } ?: return null
             return host.findViewWithTag<View>(initial.identifier)
         }
 

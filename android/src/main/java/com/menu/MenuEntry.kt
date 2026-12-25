@@ -13,6 +13,7 @@ internal data class MenuEntry(
     val disabled: Boolean,
     val destructive: Boolean,
     val separatorBefore: Boolean,
+    val displayInline: Boolean,
     val keepOpenOnSelect: Boolean,
     val color: Int?,
     val tintColor: Int?,
@@ -21,6 +22,8 @@ internal data class MenuEntry(
     val testID: String?,
     val children: MutableList<MenuEntry> = mutableListOf()
 ) {
+    val isSection: Boolean get() = displayInline && !disabled && children.isNotEmpty()
+
     constructor(item: ReadableMap) : this(
         identifier = item.getString("identifier").orEmpty(),
         title = item.getString("title").orEmpty(),
@@ -32,6 +35,7 @@ internal data class MenuEntry(
         disabled = item.flag("disabled"),
         destructive = item.flag("destructive"),
         separatorBefore = item.flag("separatorBefore"),
+        displayInline = item.flag("displayInline"),
         keepOpenOnSelect = item.flag("keepOpenOnSelect"),
         color = item.hexColor("color"),
         tintColor = item.hexColor("tintColor"),

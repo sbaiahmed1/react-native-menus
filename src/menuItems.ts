@@ -6,7 +6,7 @@ export interface MenuItem
   role?: 'action' | 'checkbox' | 'radio';
   /** Override the menu selection for this leaf. */
   state?: 'on' | 'off' | 'mixed';
-  /** Non-empty children turn this item into a submenu rather than an action. */
+  /** Non-empty children create a submenu by default, or an inline section with displayInline. */
   children?: readonly MenuItem[];
 }
 

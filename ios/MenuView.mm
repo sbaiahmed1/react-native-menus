@@ -17,7 +17,7 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 {
     return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol, item.iosImage, item.iconSize,
                     item.role, item.checked, item.mixed, item.keepOpenOnSelect, item.destructive, item.disabled,
-                    item.iosDisplayInline, item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
+                    item.displayInline, item.iosDisplayInline, item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
                     item.accessibilityHint, item.testID);
 }
 
@@ -427,7 +427,8 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         if (!levels[index + 1].empty() && !item.disabled) {
             NSArray *children = [self elementsAt:index + 1 levels:levels props:props submenus:submenus];
             UIMenu *submenu = [UIMenu menuWithTitle:title image:image identifier:identifier
-                                           options:item.iosDisplayInline ? UIMenuOptionsDisplayInline : 0 children:children];
+                                           options:(item.displayInline || item.iosDisplayInline) ? UIMenuOptionsDisplayInline : 0
+                                          children:children];
             applyElementSize(submenu, props.iosElementSize);
             submenus[identifier] = submenu;
             element = submenu;

@@ -2,10 +2,13 @@
 
 Try the menus in a browser or an [Expo](https://docs.expo.dev/) development build.
 
-- **[Inbox filters](src/AdvancedMenu.tsx)** — Select Pinned and Unread together. Under Sort, switch from Date to Name and select Name again. Only Name should be checked. Go back and tap Done. Reopen to verify both filters and the sort order persisted. Try Labels → Priority and switch between tooltip and dialog on Android.
+- **[Inbox filters](src/AdvancedMenu.tsx)** — Select Pinned and Unread together. Under Sort, switch from Date to Name and select Name again. Only Name should be checked. Go back and tap Done. Reopen to verify both filters and the sort order persisted.
+- **[Inline sections](../README.md#inline-sections)** — In Inbox filters, open Labels and select Urgent or Low directly under Priority. On web and Android, press Down from Personal to skip disabled Shared and the Priority heading. Try both tooltip and dialog on Android.
 - **[Tap to read, hold for actions](src/Inbox.tsx)** — Tap Maya’s message to read it. Hold it and select Reply. The counters should show one read, one menu and one action. Hold Sam’s message and dismiss the menu to check that the read count stays at one. On Android, Maya’s row opens a dialog and Sam’s opens a tooltip.
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
+
+Compare the Priority section with Urgent selected on [iOS](../docs/inline-sections/ios.png), [Android dialog](../docs/inline-sections/android-dialog.png), [Android tooltip](../docs/inline-sections/android-tooltip.png) and [web](../docs/inline-sections/web.png).
 
 > **iOS and Android require a development build.** Expo Go does not include the native Fabric component. The web example runs directly in a browser.
 

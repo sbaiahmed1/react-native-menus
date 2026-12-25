@@ -5,6 +5,38 @@ const paste = { identifier: 'paste', title: 'Paste', disabled: true };
 const group = { identifier: 'edit', title: 'Edit', children: [copy, paste] };
 
 describe('menu items passed to Fabric', () => {
+  it('keeps inline sections as separate sibling groups and checks only leaves', () => {
+    const rows = flattenMenuItems(
+      [
+        { ...copy, role: 'radio' },
+        {
+          ...group,
+          displayInline: true,
+          state: 'on',
+          children: [
+            { identifier: 'a', title: 'A', role: 'radio' },
+            { identifier: 'b', title: 'B', role: 'radio' },
+          ],
+        },
+        { ...paste, children: [], displayInline: true },
+      ],
+      ['copy', 'edit', 'a', 'b', 'paste'],
+      true
+    );
+    expect(rows[1]).toMatchObject({
+      displayInline: true,
+      keepOpenOnSelect: false,
+      checked: false,
+    });
+    expect(rows.map(({ parent, checked }) => [parent, checked])).toEqual([
+      [0, true],
+      [0, false],
+      [2, true],
+      [2, false],
+      [0, true],
+    ]);
+  });
+
   it('mixes roles without making actions selectable or changing their dismissal rules', () => {
     const items: MenuItem[] = [
       { ...copy, role: 'checkbox', state: 'mixed' },

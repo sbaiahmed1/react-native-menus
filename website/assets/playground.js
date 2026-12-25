@@ -107,7 +107,7 @@
       [
         {
           title: 'Theme',
-          iosDisplayInline: true,
+          displayInline: true,
           children: ['System', 'Light', 'Dark'],
         },
       ],
@@ -217,6 +217,13 @@
     q('.presets').append(b);
   });
   q('.reset').onclick = () => reset(index);
+  function isInline(node) {
+    return (
+      node.children?.length &&
+      !node.disabled &&
+      (node.displayInline || (!android && !web && node.iosDisplayInline))
+    );
+  }
   function field(parent, label, obj, key, options) {
     const wrap = document.createElement('label');
     wrap.append(label);
@@ -265,13 +272,14 @@
         if (!obj.title) obj.title = obj.identifier;
         q('[name=editing]').options[editing].textContent = obj.title;
       }
-      if (obj !== props && key !== 'iosDisplayInline') {
+      if (obj !== props) {
         stack = [];
         function path(nodes) {
           for (const n of nodes) {
             if (n === obj) return true;
             if (n.children && path(n.children)) {
-              if (android || !n.iosDisplayInline) stack.unshift(n);
+              if (n.disabled) stack = [];
+              else if (!isInline(n)) stack.unshift(n);
               return true;
             }
           }
@@ -305,6 +313,7 @@
     field(box, 'Label', node, 'title');
     field(box, 'Subtitle', node, 'subtitle');
     if (node.children) {
+      field(box, 'Inline section', node, 'displayInline', 'checkbox');
       if (!web && !android)
         field(box, 'Inline on iOS', node, 'iosDisplayInline', 'checkbox');
     } else {
@@ -643,7 +652,7 @@
       items.forEach((n) => row(n, container, inferRadio));
     }
     function row(n, container, inferRadio) {
-      if (!android && n.children && n.iosDisplayInline && !n.disabled) {
+      if (isInline(n)) {
         const group = document.createElement('div');
         group.setAttribute('role', 'group');
         group.setAttribute('aria-label', n.title);

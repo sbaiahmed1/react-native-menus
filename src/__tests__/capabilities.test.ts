@@ -26,7 +26,7 @@ describe('menu capabilities', () => {
       supportsKeepOpenOnSelect: true,
       supportsMixedState: true,
       supportsCustomIcons: true,
-      supportsInlineSections: false,
+      supportsInlineSections: true,
       supportsElementSize: false,
     });
     expect(capabilitiesFor('web', 0)).toEqual({
@@ -35,7 +35,7 @@ describe('menu capabilities', () => {
       supportsSubmenus: true,
       supportsMixedState: true,
       supportsCustomIcons: false,
-      supportsInlineSections: false,
+      supportsInlineSections: true,
       supportsElementSize: false,
       supportsHapticFeedback: false,
     });

@@ -105,7 +105,8 @@ function position(
   let x, y;
   if (nested) {
     // Measure the whole parent, including its padding and any scrollbar.
-    const parent = anchor.parentElement!.getBoundingClientRect();
+    const parent = anchor.closest('[role="menu"]')?.getBoundingClientRect();
+    if (!parent) return;
     const left = parent.left - submenuGap - width;
     const start = parent.right + submenuGap;
     const fitsRight = start + width <= right;
@@ -131,6 +132,60 @@ function position(
   panel.style.top = Math.max(8, Math.min(y, bottom - height)) + 'px';
 }
 
+interface PanelRow {
+  item: MenuItem;
+  role: NonNullable<MenuItem['role']>;
+  checked: boolean;
+  mixed: boolean;
+  section?: PanelRow[];
+}
+
+// Inline groups share one keyboard and focus boundary, but each sibling list
+// still resolves its own radio choices, just like a native menu.
+function panelContent(
+  items: readonly MenuItem[],
+  resolveLevel: PanelProps['resolveLevel'],
+  options: MenuViewProps
+) {
+  const submenus = new Map<string, MenuItem>();
+  const controlled =
+    options.selectedIdentifier !== undefined ||
+    options.selectedIdentifiers !== undefined;
+  let reserveIndicator = false;
+
+  function rows(level: readonly MenuItem[]): PanelRow[] {
+    const resolved = resolveLevel(level);
+    // Explicit overrides may check several rows in a single-select menu.
+    const inferRadio =
+      options.selectedIdentifier !== undefined &&
+      options.selectedIdentifiers === undefined &&
+      resolved.filter((row) => row.checked && row.role !== 'checkbox').length <
+        2;
+    return level.map((item, index) => {
+      const { checked, mixed } = resolved[index]!;
+      let role: PanelRow['role'] = 'action';
+      let section: PanelRow[] | undefined;
+      if (item.children?.length) {
+        if (!item.disabled) {
+          if (item.displayInline) section = rows(item.children);
+          else submenus.set(item.identifier, item);
+        }
+        // Keep the original label alignment on submenu-only levels.
+        if (!section && (controlled || item.state !== undefined))
+          reserveIndicator = true;
+      } else {
+        if (item.role) role = item.role;
+        else if (inferRadio && !mixed) role = 'radio';
+        else if (controlled || item.state !== undefined) role = 'checkbox';
+        if (role !== 'action') reserveIndicator = true;
+      }
+      return { item, role, checked, mixed, section };
+    });
+  }
+  const content = rows(items);
+  return { content, submenus, reserveIndicator };
+}
+
 export function MenuPanel(props: PanelProps) {
   const {
     id,
@@ -151,40 +206,16 @@ export function MenuPanel(props: PanelProps) {
     null
   );
   const [active, setActive] = useState<string>();
-  const branch = items.find(
-    (item) => item.identifier === child?.id && !item.disabled
+  const { content, submenus, reserveIndicator } = React.useMemo(
+    () => panelContent(items, resolveLevel, options),
+    [items, resolveLevel, options]
   );
+  const branch = child && submenus.get(child.id);
   const nested = !!back;
   const hoverTimer = useRef<number | undefined>(undefined);
   const reduceMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
   ).matches;
-  const resolved = React.useMemo(
-    () => resolveLevel(items),
-    [items, resolveLevel]
-  );
-  const controlled =
-    options.selectedIdentifier !== undefined ||
-    options.selectedIdentifiers !== undefined;
-  // State overrides can check several legacy rows even in a single-select
-  // menu. Preserve those checks without announcing multiple selected radios.
-  const inferRadio =
-    options.selectedIdentifier !== undefined &&
-    options.selectedIdentifiers === undefined &&
-    resolved.filter((row) => row.checked && row.role !== 'checkbox').length <=
-      1;
-  const roles = items.map((item) => {
-    if (item.children?.length) return 'action';
-    if (item.role) return item.role;
-    if (inferRadio && item.state !== 'mixed') return 'radio';
-    return controlled || item.state !== undefined ? 'checkbox' : 'action';
-  });
-  // Keep the original label alignment on levels containing only submenus.
-  const reserveIndicator = items.some(
-    (item, index) =>
-      roles[index] !== 'action' ||
-      (item.children?.length && (controlled || item.state !== undefined))
-  );
 
   function cancelHover() {
     window.clearTimeout(hoverTimer.current);
@@ -235,10 +266,7 @@ export function MenuPanel(props: PanelProps) {
     const node = panel.current!;
     // React keys preserve the anchor across selection-only changes. Discard
     // the stored element as soon as the branch ceases to be usable.
-    if (
-      child &&
-      (!branch?.children?.length || child.node.parentElement !== node)
-    ) {
+    if (child && (!branch || !node.contains(child.node))) {
       setChild(null);
     }
     // A removed or disabled button can drop focus onto the document. Nested
@@ -401,21 +429,51 @@ export function MenuPanel(props: PanelProps) {
             {label}
           </button>
         )}
-        {items.map((item, index) => {
+        {content.map(function renderRow(entry, index): React.ReactNode {
+          const { item, role, checked, mixed, section } = entry;
           const { identifier, children, disabled } = item;
+          const separator = !!index && item.separatorBefore && (
+            <div
+              role="separator"
+              style={{ height: 1, background: '#8883', margin: '5px 8px' }}
+            />
+          );
+          if (section) {
+            return (
+              <React.Fragment key={identifier}>
+                {separator}
+                <div
+                  role="group"
+                  aria-label={item.accessibilityLabel || item.title}
+                  aria-description={item.accessibilityHint}
+                  data-testid={item.testID ?? identifier}
+                >
+                  {item.title && (
+                    <div
+                      aria-hidden
+                      style={{
+                        padding: '8px 12px 4px',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        opacity: 0.75,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {item.title}
+                    </div>
+                  )}
+                  {section.map(renderRow)}
+                </div>
+              </React.Fragment>
+            );
+          }
           const submenu = !!children?.length;
-          const { checked, mixed, role } = resolved[index]!;
           const expanded = submenu && branch === item;
-          const checkable = roles[index] !== 'action';
+          const checkable = role !== 'action';
           const highlighted = expanded || active === identifier;
           return (
             <React.Fragment key={identifier}>
-              {!!index && item.separatorBefore && (
-                <div
-                  role="separator"
-                  style={{ height: 1, background: '#8883', margin: '5px 8px' }}
-                />
-              )}
+              {separator}
               <button
                 type="button"
                 tabIndex={-1}
@@ -423,7 +481,7 @@ export function MenuPanel(props: PanelProps) {
                 role={
                   !checkable
                     ? 'menuitem'
-                    : roles[index] === 'radio'
+                    : role === 'radio'
                       ? 'menuitemradio'
                       : 'menuitemcheckbox'
                 }
@@ -491,7 +549,7 @@ export function MenuPanel(props: PanelProps) {
               >
                 {reserveIndicator && (
                   <Indicator
-                    role={role}
+                    role={submenu ? undefined : item.role}
                     checked={checked}
                     mixed={mixed}
                     dark={dark}

@@ -36,6 +36,47 @@ export default function MenuFixture() {
       >
         <Text>State overrides</Text>
       </MenuView>
+      <MenuView
+        selectedIdentifiers={['date', 'name', 'descending']}
+        menuItems={[
+          {
+            identifier: 'sort',
+            title: 'Sort',
+            displayInline: true,
+            children: [
+              { identifier: 'date', title: 'Date', role: 'radio' },
+              { identifier: 'name', title: 'Name', role: 'radio' },
+              {
+                identifier: 'order',
+                title: 'Order',
+                displayInline: true,
+                children: [
+                  {
+                    identifier: 'ascending',
+                    title: 'Ascending',
+                    role: 'radio',
+                  },
+                  {
+                    identifier: 'descending',
+                    title: 'Descending',
+                    role: 'radio',
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            identifier: 'locked',
+            title: 'Locked',
+            displayInline: true,
+            disabled: true,
+            children: [remove],
+          },
+          { ...branch, iosDisplayInline: true },
+        ]}
+      >
+        <Text>Sort options</Text>
+      </MenuView>
       <dialog ref={dialog} dir="rtl">
         <button onClick={() => setDisabled(!disabled)}>Toggle disabled</button>
         <button onClick={() => setHold(!hold)}>Toggle long press</button>
@@ -57,9 +98,16 @@ export default function MenuFixture() {
           onPrimaryPress={() => setEvents((value) => value + 'primary ')}
           style={triggerStyle}
           accessibilityLabel="Options"
-          menuItems={[remove, branch, restore].filter(
-            (item) => !hidden.includes(item.identifier)
-          )}
+          menuItems={[
+            {
+              identifier: 'actions',
+              title: 'Actions',
+              displayInline: true,
+              children: [remove, branch, restore].filter(
+                (item) => !hidden.includes(item.identifier)
+              ),
+            },
+          ]}
           keepOpenOnSelect
           onMenuOpen={() => setEvents((value) => value + 'open ')}
           onMenuClose={() => setEvents((value) => value + 'close ')}
