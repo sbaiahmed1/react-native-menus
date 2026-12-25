@@ -5,6 +5,86 @@ const paste = { identifier: 'paste', title: 'Paste', disabled: true };
 const group = { identifier: 'edit', title: 'Edit', children: [copy, paste] };
 
 describe('menu items passed to Fabric', () => {
+  it('mixes roles without making actions selectable or changing their dismissal rules', () => {
+    const items: MenuItem[] = [
+      { ...copy, role: 'checkbox', state: 'mixed' },
+      { ...paste, role: 'checkbox' },
+      {
+        ...group,
+        role: 'radio',
+        children: [
+          { identifier: 'date', title: 'Date', role: 'radio' },
+          { identifier: 'name', title: 'Name', role: 'radio' },
+        ],
+      },
+      {
+        identifier: 'done',
+        title: 'Done',
+        role: 'action',
+        state: 'on',
+        keepOpenOnSelect: false,
+      },
+    ];
+    const rows = flattenMenuItems(
+      items,
+      ['copy', 'paste', 'edit', 'name', 'done'],
+      true
+    );
+    expect(
+      rows.map(({ role, checked, mixed, keepOpenOnSelect }) => [
+        role,
+        checked,
+        mixed,
+        keepOpenOnSelect,
+      ])
+    ).toEqual([
+      ['checkbox', false, true, true],
+      ['checkbox', true, false, true],
+      [undefined, false, false, false],
+      ['radio', false, false, true],
+      ['radio', true, false, true],
+      ['action', false, false, false],
+    ]);
+    expect(
+      selectionProps(flattenMenuItems(items, ['name', 'done']), true)
+        .selectedIdentifier
+    ).toBe('name');
+  });
+
+  it('resolves conflicting radios per level, preferring explicit on and then menu order', () => {
+    const rows: MenuItem[] = [
+      { ...copy, role: 'radio' },
+      { ...paste, role: 'radio', state: 'on' },
+      {
+        ...group,
+        children: [
+          { identifier: 'a', title: 'A', role: 'radio', state: 'mixed' },
+          { identifier: 'b', title: 'B', role: 'radio', state: 'off' },
+          { identifier: 'c', title: 'C', role: 'radio' },
+          { identifier: 'd', title: 'D', role: 'radio' },
+        ],
+      },
+    ];
+    const items = flattenMenuItems(rows, ['copy', 'a', 'b', 'd', 'c']);
+    expect(
+      items.filter((item) => item.checked).map((item) => item.identifier)
+    ).toEqual(['paste', 'c']);
+    expect(items.some((item) => item.mixed)).toBe(false);
+  });
+
+  it('supports roles without a menu selection and ignores action state', () => {
+    const items = flattenMenuItems([
+      { ...copy, role: 'action', state: 'mixed' },
+      { ...paste, role: 'radio' },
+      { identifier: 'save', title: 'Save', role: 'checkbox', state: 'on' },
+    ]);
+    expect(items.map(({ checked, mixed }) => [checked, mixed])).toEqual([
+      [false, false],
+      [false, false],
+      [true, false],
+    ]);
+  });
+
   it('clears single selection when controlled multi-selection is empty', () => {
     expect(
       selectionProps(flattenMenuItems([copy], undefined, false, 'copy'), false)

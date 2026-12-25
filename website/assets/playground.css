@@ -129,7 +129,7 @@
 #rn-menu-site .pop button svg:last-child {
   margin-left: auto;
 }
-#rn-menu-site .pop button[aria-pressed='true'] {
+#rn-menu-site .pop button[aria-checked='true'] {
   color: #6033d8;
   font-weight: 600;
 }
@@ -339,7 +339,7 @@
   color: #fff;
   box-shadow: 0 10px 24px #0003;
 }
-#rn-menu-site .pop.dark button[aria-pressed='true'] {
+#rn-menu-site .pop.dark button[aria-checked='true'] {
   color: #c6b5ff;
 }
 #rn-menu-site .pop button {

@@ -89,6 +89,68 @@ try {
         }
       }
       if (route === 'playground/') {
+        await page
+          .getByRole('button', { name: 'Multi-select', exact: true })
+          .click();
+        await expect(page.locator('.sample')).toContainText('role: "radio"');
+        await trigger.click();
+        await expect(page.getByTestId('done')).toHaveRole('menuitem');
+        await expect(page.getByTestId('pinned')).toHaveRole('menuitemcheckbox');
+        await page.getByTestId('pinned').click();
+        await expect(page.getByTestId('date')).toBeChecked();
+        await page.getByTestId('name').click();
+        await expect(page.getByTestId('name')).toHaveRole('menuitemradio');
+        await expect(page.getByTestId('name')).toBeChecked();
+        await expect(page.getByTestId('date')).not.toBeChecked();
+        await expect(page.getByTestId('pinned')).not.toBeChecked();
+        await page.getByTestId('done').click();
+        await expect(trigger).toContainText('Filters (1)');
+        await expect(page.locator('.sample')).toContainText(
+          'setSortBy] = useState("name")'
+        );
+        for (const platform of ['iOS', 'Android']) {
+          await page
+            .getByRole('button', { name: platform, exact: true })
+            .click();
+          const pop = page.getByRole('menu', { name: 'Filters' });
+          const date = pop.getByRole('menuitemradio', { name: 'Sort by date' });
+          const name = pop.getByRole('menuitemradio', { name: 'Sort by name' });
+          const done = pop.getByRole('menuitem', { name: 'Done' });
+          const unread = pop.getByRole('menuitemcheckbox', { name: 'Unread' });
+          await expect(unread).toBeChecked();
+          await expect(name).toBeChecked();
+          const marks = await pop
+            .locator('[aria-checked=true] .mark')
+            .evaluateAll((nodes) =>
+              nodes.map((node) => node.getBoundingClientRect().x)
+            );
+          assert.equal(marks.length, 2);
+          assert.equal(marks[0], marks[1]);
+          await name.press('ArrowUp');
+          await expect(date).toBeFocused();
+          await page.locator('.stage').evaluate(async (stage) => {
+            stage.style.width = '260px';
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve))
+            );
+            stage.style.removeProperty('width');
+          });
+          await expect(date).toBeFocused();
+          await page.keyboard.press('Space');
+          await expect(name).not.toBeChecked();
+          await expect(date).toBeChecked();
+          await expect(unread).toBeChecked();
+          await expect(done).not.toHaveAttribute('aria-checked');
+          await page.keyboard.press('ArrowDown');
+          await expect(name).toBeFocused();
+          await page.keyboard.press('Enter');
+          await page.keyboard.press('End');
+          await expect(done).toBeFocused();
+          await page.keyboard.press('Enter');
+          await expect(pop).toBeHidden();
+          await expect(page.locator('.stage .trigger')).toBeFocused();
+        }
+        await page.getByRole('button', { name: 'Web', exact: true }).click();
         await page.getByRole('button', { name: 'Tap & hold' }).click();
         await expect(page.locator('.sample')).toContainText('onPrimaryPress');
         await trigger.click();

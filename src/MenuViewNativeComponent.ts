@@ -10,6 +10,8 @@ import type {
 export interface NativeMenuItem {
   /** One-based index into the flattened list, or zero at the root. */
   parent: Int32;
+  /** Explicit leaf role. Absent for submenus and legacy rows. */
+  role?: string;
   checked: boolean;
   mixed: boolean;
   /** Override the menu default for this action (iOS 16+ and Android). */

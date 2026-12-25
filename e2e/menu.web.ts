@@ -24,6 +24,48 @@ test('controlled selection, refs and focus restoration', async ({ page }) => {
   ).toBeFocused();
 });
 
+test('one menu keeps checkboxes, radio choices and actions independent', async ({
+  page,
+}) => {
+  const trigger = page.getByRole('button', { name: /Filter messages,/ });
+  const pinned = page.getByTestId('pinned');
+  const unread = page.getByTestId('unread');
+  const date = page.getByTestId('date');
+  const name = page.getByTestId('name');
+  const done = page.getByTestId('done');
+  await trigger.click();
+  await expect(pinned).toHaveRole('menuitemcheckbox');
+  await expect(pinned).toBeChecked();
+  await unread.click();
+  await pinned.click();
+  await expect(pinned).not.toBeChecked();
+  await expect(unread).toBeChecked();
+  await page.getByTestId('sort').press('ArrowRight');
+  await expect(date).toHaveRole('menuitemradio');
+  await expect(date).toBeFocused();
+  await expect(date).toBeChecked();
+  await expect(name).not.toBeChecked();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(name).toBeChecked();
+  await expect(date).not.toBeChecked();
+  await name.press('Enter');
+  await expect(name).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(unread).toBeChecked();
+  await expect(done).toHaveRole('menuitem');
+  await expect(done).not.toHaveAttribute('aria-checked');
+  await done.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByTestId('filter-status')).toHaveText(
+    'Closed · Unread · Sort by name'
+  );
+  await trigger.click();
+  await page.getByTestId('sort').click();
+  await expect(name).toBeChecked();
+  await expect(date).not.toBeChecked();
+});
+
 test('mixed state, deep submenus and keep-open overrides', async ({ page }) => {
   await page.getByRole('button', { name: /Filter messages,/ }).click();
   await expect(page.getByTestId('unread')).toHaveAttribute(

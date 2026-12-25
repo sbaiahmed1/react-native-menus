@@ -21,6 +21,7 @@ const MenuCommands = Commands as unknown as {
 };
 
 export type { MenuItem, MenuSelectEvent };
+export type MenuItemRole = NonNullable<MenuItem['role']>;
 export type MenuItemState = NonNullable<MenuItem['state']>;
 export type MenuAlignment = NonNullable<NativeMenuViewProps['menuAlignment']>;
 export type IOSMenuElementSize = NonNullable<

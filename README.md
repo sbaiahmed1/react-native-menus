@@ -158,7 +158,9 @@ Rebuild native apps after upgrading to a package that includes `onPrimaryPress`.
 
 ## Inbox filters
 
-Pass `selectedIdentifiers` for multiple checkmarks. Give an item `children` to open a submenu. Only leaf items fire a selection event. In this example, **Done** closes the menu and leaves the filters unchanged.
+Mix actions, checkboxes and radio buttons in one menu with `MenuItem.role`. **Pinned** and **Unread** toggle independently. Under **Sort**, selecting **Name** replaces **Date**. **Done** closes the menu without changing either setting.
+
+React owns the selection. Store the filters in an array and the sort order in a separate value, then pass both through `selectedIdentifiers`. Only leaves fire `onMenuSelect`.
 
 ```tsx
 import { useState } from 'react';
@@ -166,19 +168,20 @@ import { Text } from 'react-native';
 import { MenuView, type MenuItem } from 'react-native-menus';
 
 const filters: MenuItem[] = [
-  { identifier: 'pinned', title: 'Pinned', iosSymbol: 'pin.fill' },
-  { identifier: 'unread', title: 'Unread', iosSymbol: 'envelope.badge' },
+  { identifier: 'pinned', title: 'Pinned', role: 'checkbox' },
+  { identifier: 'unread', title: 'Unread', role: 'checkbox' },
   {
-    identifier: 'labels',
-    title: 'Labels',
+    identifier: 'sort',
+    title: 'Sort',
     children: [
-      { identifier: 'work', title: 'Work' },
-      { identifier: 'personal', title: 'Personal' },
+      { identifier: 'date', title: 'Date', role: 'radio' },
+      { identifier: 'name', title: 'Name', role: 'radio' },
     ],
   },
   {
     identifier: 'done',
     title: 'Done',
+    role: 'action',
     separatorBefore: true,
     keepOpenOnSelect: false,
   },
@@ -186,16 +189,21 @@ const filters: MenuItem[] = [
 
 export function InboxFilters() {
   const [selected, setSelected] = useState(['pinned']);
+  const [sortBy, setSortBy] = useState('date');
 
   return (
     <MenuView
       menuItems={filters}
-      selectedIdentifiers={selected}
+      selectedIdentifiers={[...selected, sortBy]}
       keepOpenOnSelect
       androidDisplayMode="tooltip"
       menuAlignment="end"
       onMenuSelect={({ nativeEvent: { identifier } }) => {
         if (identifier === 'done') return;
+        if (identifier === 'date' || identifier === 'name') {
+          setSortBy(identifier);
+          return;
+        }
         setSelected((ids) =>
           ids.includes(identifier)
             ? ids.filter((id) => id !== identifier)
@@ -203,13 +211,25 @@ export function InboxFilters() {
         );
       }}
     >
-      <Text style={{ padding: 16 }}>Filter messages ({selected.length})</Text>
+      <Text style={{ padding: 16 }}>
+        Filter messages ({selected.length}) · Sort by {sortBy}
+      </Text>
     </MenuView>
   );
 }
 ```
 
-Keeping a menu open after selection works on web, Android and iOS 16+. On earlier iOS versions, reopen the menu to choose another filter.
+Try the [interactive menu](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=filters) or open [Inbox filters in the example app](example/src/AdvancedMenu.tsx). Rebuild native apps to pick up the new item field.
+
+| Leaf role | Selection behavior |
+| --- | --- |
+| `action` | Always a plain command, even when its ID appears in the selection. Ignores `state`. Use `keepOpenOnSelect: false` for a closing action like Done. |
+| `checkbox` | Independent of other choices. Supports `on`, `off` and `mixed`. |
+| `radio` | At most one explicit radio choice is checked per menu level. Use separate submenus for independent groups. A separator only changes appearance. |
+
+Omitting `role` preserves existing behavior. Submenu parents ignore it. If several sibling radios match, the first with `state: 'on'` wins. Otherwise, the first matching ID in menu order wins. Radio items with `state: 'off'` or `'mixed'` stay unchecked.
+
+Web and Android use distinct checkbox and radio controls. iOS uses UIKit checkmarks for both, with different accessibility hints. Keeping a menu open after selection works on web, Android and iOS 16+. On earlier iOS versions, reopen the menu to choose another filter.
 
 On Android, tap the submenu heading to go up one level. System Back goes up a level in a dialog and closes an anchored tooltip. Moving between levels keeps the same menu open.
 
@@ -281,11 +301,12 @@ export function Actions() {
 | `title` | **Required.** Visible string label. |
 | `subtitle` | Secondary text below the title on supported menu rows. |
 | `children` | Nonempty array of items that turns this row into a submenu. |
+| `role` | Optional [leaf role](#inbox-filters) of `action`, `checkbox` or `radio`. Exported as `MenuItemRole`. |
 | `keepOpenOnSelect` | Override the menu's setting for this action. |
 | `disabled` | Show the item but prevent selection. |
 | `destructive` | Mark an action such as Delete as destructive. |
 | `separatorBefore` | Start a new group. Ignored on the first item. |
-| `state` | Set a leaf to `on`, `off` or `mixed`. Explicit state overrides both selection props. Omit it to follow the menu again. A tap emits the usual selection event so your app can update the state. |
+| `state` | Set a selectable leaf to `on`, `off` or `mixed`. Explicit state overrides both selection props. Only checkboxes and rows without a role support `mixed`. A tap emits the usual selection event so your app can update the state. |
 | `iosDisplayInline` | Display a submenu’s children under its title on iOS. Android retains the submenu. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
