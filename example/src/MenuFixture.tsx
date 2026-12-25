@@ -22,6 +22,7 @@ export default function MenuFixture() {
   const [searchable, setSearchable] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
   const [closedSelection, setClosedSelection] = useState('');
+  const [deleted, setDeleted] = useState(false);
   return (
     <>
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
@@ -103,6 +104,20 @@ export default function MenuFixture() {
       <button onClick={() => setSearchable(!searchable)}>Toggle search</button>
       <div data-testid="search-events">{events}</div>
       <div data-testid="closed-selection">{closedSelection}</div>
+      {!deleted && (
+        <MenuView
+          searchable
+          menuItems={[{ identifier: 'delete', title: 'Delete file' }]}
+          onMenuOpen={() => setEvents((value) => value + 'open ')}
+          onMenuSelect={() => {
+            setEvents((value) => value + 'delete ');
+            setDeleted(true);
+          }}
+          onMenuClose={() => setEvents((value) => value + 'close ')}
+        >
+          <Text>File actions</Text>
+        </MenuView>
+      )}
       <MenuView
         menuItems={[
           { identifier: 'london', title: 'London' },

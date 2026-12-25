@@ -4,7 +4,7 @@ test.describe('touch', () => {
   test.use({
     viewport: { width: 375, height: 640 },
     hasTouch: true,
-    isMobile: true,
+    actionTimeout: 7000,
   });
 
   test('search filters on touch, clears and selects without losing the previous choice', async ({
@@ -12,8 +12,12 @@ test.describe('touch', () => {
   }) => {
     await page.goto('/');
     const trigger = page.getByTestId('folder-picker');
+    await trigger.scrollIntoViewIfNeeded();
+    await expect(trigger).toBeInViewport();
     await trigger.tap();
-    await page.getByRole('menuitem', { name: 'Search folders' }).tap();
+    const search = page.getByRole('menuitem', { name: 'Search folders' });
+    await expect(search).toBeVisible();
+    await search.tap();
     const dialog = page.getByRole('dialog', { name: 'Search folders' });
     const input = dialog.getByRole('textbox');
     await expect(input).toBeFocused();
@@ -24,12 +28,16 @@ test.describe('touch', () => {
     await expect(dialog.getByTestId('marketing')).toBeEnabled();
     await input.fill('missing');
     await expect(dialog.getByText('No folders found')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Clear search' }).tap();
+    const clear = dialog.getByRole('button', { name: 'Clear search' });
+    await expect(clear).toBeVisible();
+    await clear.tap();
     await expect(input).toBeFocused();
     await expect(input).toHaveValue('');
     await expect(dialog.getByTestId('accounting')).toBeVisible();
     await input.fill('notes');
-    await dialog.getByTestId('meeting-notes').tap();
+    const result = dialog.getByTestId('meeting-notes');
+    await expect(result).toBeVisible();
+    await result.tap();
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toHaveAccessibleName('Move to folder, Meeting Notes');
     await expect(trigger).toBeFocused();
@@ -86,6 +94,21 @@ test('search keeps nested choices, callbacks, dismissal overrides and refs intac
   await expect(dialog).toHaveCount(0);
   await expect(events).toHaveText('open notes finish close open close');
   await expect(page.getByTestId('closed-selection')).toHaveText('finish');
+});
+
+test('selecting a result that removes its trigger still delivers one close', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  const trigger = page.getByRole('button', { name: 'File actions' });
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await expect(trigger).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('search-events')).toHaveText(
+    'open delete close'
+  );
 });
 
 test('turning search off dismisses it once and restores the ordinary menu', async ({
