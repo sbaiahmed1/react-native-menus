@@ -566,17 +566,19 @@
     cancelHold();
     typeahead.reset();
     const typeaheadPreset = presetKeys[index] === 'typeahead';
-    // The preview lets people rename folders and enable Market Research.
-    const match =
-      typeaheadPreset &&
-      tree.find(
+    let navigationHint = 'Use the arrow keys to navigate';
+    if (typeaheadPreset) {
+      // When several folders match, the result depends on the focused row.
+      const matches = tree.filter(
         (item) =>
           !item.disabled &&
           item.title.trimStart().toLowerCase().startsWith('mar')
       );
-    const navigationHint = match
-      ? 'Type “mar” to focus ' + match.title
-      : 'Use the arrow keys to navigate';
+      navigationHint =
+        matches.length === 1
+          ? 'Type “mar” to focus ' + matches[0].title
+          : 'Type a folder name to move focus';
+    }
     const dialog = android && props.androidDisplayMode === 'dialog';
     stage.classList.toggle('android', android);
     stage.classList.toggle('dialog', dialog);

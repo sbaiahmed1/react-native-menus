@@ -91,6 +91,8 @@ try {
       if (route === 'playground/') {
         await page.getByRole('button', { name: 'Typeahead' }).click();
         await trigger.press('Enter');
+        const feedback = page.locator('.feedback');
+        await expect(feedback).toHaveText('Type “mar” to focus Marketing');
         await page.keyboard.type('mar');
         await expect(page.getByTestId('marketing')).toBeFocused();
         await expect(page.getByTestId('accounting')).toBeChecked();
@@ -112,13 +114,17 @@ try {
         await page.locator('.itemEdit summary').click();
         await page.locator('[name=editing]').selectOption('market research');
         await page.locator('.itemFields [name=disabled]').uncheck();
-        await expect(page.locator('.feedback')).toContainText(
-          'Market Research'
-        );
+        await expect(feedback).toHaveText('Type a folder name to move focus');
         await page.locator('.stage .trigger').press('ArrowDown');
         await page.keyboard.type('mar');
         await expect(
           page.getByRole('menuitemradio', { name: 'Market Research' })
+        ).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.type('mar');
+        await expect(
+          page.getByRole('menuitemradio', { name: 'Marketing' })
         ).toBeFocused();
         await page
           .getByRole('button', { name: 'Single select', exact: true })

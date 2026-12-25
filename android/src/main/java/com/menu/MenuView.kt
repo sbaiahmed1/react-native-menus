@@ -500,15 +500,17 @@ class MenuView(context: Context) : FrameLayout(context) {
             return false
         }
         val code = event.unicodeChar
+        val active = typedPrefix.isNotEmpty() && event.eventTime - lastTypedAt < 700
+        val searchSpace = active && code == ' '.code
         // Dead keys have a negative code. Leave shortcuts and activation keys to Android.
         if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed ||
-            code <= 0 || Character.isISOControl(code) || Character.isSpaceChar(code)) {
+            code <= 0 || Character.isISOControl(code) || (!searchSpace && Character.isSpaceChar(code))) {
             typedPrefix = ""
             return false
         }
 
         val key = String(Character.toChars(code)).lowercase()
-        val extend = typedPrefix.isNotEmpty() && typedPrefix != key && event.eventTime - lastTypedAt < 700
+        val extend = active && typedPrefix != key
         typedPrefix = if (extend) typedPrefix + key else key
         lastTypedAt = event.eventTime
 
@@ -530,7 +532,8 @@ class MenuView(context: Context) : FrameLayout(context) {
             return true
         }
         typedPrefix = ""
-        return true
+        // Preserve the usual Space action if no enabled title continues with a space.
+        return !searchSpace
     }
 
     private fun refreshLevel(preserveScroll: Boolean = false) {
