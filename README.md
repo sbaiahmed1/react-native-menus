@@ -86,7 +86,7 @@ Use the same `react-native-menus` import and props on all three platforms. Expo 
 
 By default, click the trigger or press Enter, Space, Arrow Up or Arrow Down to open it. With `activationMode="longPress"`, hold for half a second, right-click or press Shift+F10 to open the menu. Adding [`onPrimaryPress`](#tap-and-hold) assigns clicks, Enter and Space to the primary action. Arrow Up and Arrow Down still open the menu.
 
-Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
+Use Up, Down, Home and End to navigate, or [type the start of a title](#keyboard-typeahead) to jump to a row. Left and Right move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
 
 Web supports controlled selection, mixed states, nested menus, [inline sections](#inline-sections), `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
 
@@ -269,9 +269,19 @@ Pass `menuItems={[labels]}` to `MenuView`. Keyboard navigation skips the heading
 
 Submenus remain the default. Use `iosDisplayInline` for an iOS-only section. Either flag enables inline display on iOS. Rebuild native apps after upgrading to use `displayInline`. [Try inline groups in the playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inline).
 
+## Keyboard typeahead
+
+Open the [folder picker](example/src/App.tsx) or the [Typeahead playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=typeahead) and type **mar**. Focus moves to **Marketing**, skipping the disabled **Market Research** row. The menu scrolls to the match and keeps the current selection. Press Enter to activate the focused row.
+
+- Matching uses the start of each item's `title` and ignores case. Pause for 700 ms to start a new search.
+- Press the same letter repeatedly to cycle through matching rows and wrap to the first one.
+- Each submenu has its own search. Inline children participate in the current level. Headings, disabled rows and the Back button are skipped.
+
+Typeahead works automatically on web and with a hardware keyboard in Android dialogs and custom anchored tooltips. Rebuild the Android app to pick up the native change. iOS and simple Android system popups keep their platform keyboard behavior.
+
 ## Platform capabilities
 
-Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
+Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
 
 ```tsx
 import { useRef } from 'react';

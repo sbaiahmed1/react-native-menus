@@ -26,8 +26,14 @@ Use the [browser suite](../e2e/menu.web.ts) and the [example app](../example/REA
 
 In the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inline), select the **iOS** preview and edit **Theme**. Turn off **Inline section** to restore the default submenu. Then enable **Inline on iOS**. Theme should appear inline on iOS and open as a submenu on Android and web.
 
+## Keyboard typeahead
+
+Open the [60-folder picker](../example/src/App.tsx) on web or Android. Type **mar** to focus Marketing without selecting it. Check that repeated **m** presses cycle through enabled matches, skipping Market Research. Press Enter to select or Escape to dismiss.
+
+In [Inbox filters](../example/src/AdvancedMenu.tsx), type **l** to focus Labels, then open it. Type **u** to focus Urgent inside the inline Priority section. Go back and type **u** again to focus Unread. See [keyboard typeahead](../README.md#keyboard-typeahead) for supported presentations.
+
 ## Proposed features
 
-### Keyboard typeahead
+### Touch search
 
-Give the [60-folder picker](../example/src/App.tsx) realistic folder names to test typeahead on web and Android custom rows. Typing “mar” should focus Marketing without selecting it. Test repeated letters, disabled rows and submenu boundaries. Evaluate touch search separately.
+Evaluate whether a search field would help people find items in long menus without a hardware keyboard.

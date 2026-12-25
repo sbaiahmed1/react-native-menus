@@ -2,6 +2,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { MenuItem, MenuViewProps } from './index';
 import type { createLevelResolver } from './menuItems';
+import { createTypeahead } from './typeahead.web';
 
 interface PanelProps {
   id: string;
@@ -205,6 +206,7 @@ export function MenuPanel(props: PanelProps) {
     back,
   } = props;
   const panel = useRef<HTMLDivElement>(null);
+  const [typeahead] = useState(createTypeahead);
   const [child, setChild] = useState<{ id: string; node: HTMLElement } | null>(
     null
   );
@@ -222,6 +224,7 @@ export function MenuPanel(props: PanelProps) {
 
   function cancelHover() {
     window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = undefined;
   }
   useLayoutEffect(() => cancelHover, [items, anchor]);
 
@@ -290,6 +293,7 @@ export function MenuPanel(props: PanelProps) {
 
   function enter(item: MenuItem, node: HTMLElement) {
     if (item.disabled) return;
+    typeahead.reset();
     if (item.children?.length) {
       if (child?.node === node) {
         document
@@ -316,6 +320,10 @@ export function MenuPanel(props: PanelProps) {
         aria-label={label}
         ref={panel}
         tabIndex={-1}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            typeahead.reset();
+        }}
         style={{
           position: 'fixed',
           inset: 'auto',
@@ -346,6 +354,11 @@ export function MenuPanel(props: PanelProps) {
             document.activeElement as HTMLButtonElement
           );
 
+          if (typeahead.handle(event.nativeEvent, rows, index)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           switch (event.key) {
             case 'ArrowDown':
               rows[(index + 1) % rows.length]?.focus();
@@ -496,16 +509,24 @@ export function MenuPanel(props: PanelProps) {
                 aria-haspopup={submenu ? 'menu' : undefined}
                 aria-expanded={submenu ? expanded : undefined}
                 aria-controls={expanded ? id + '-sub' : undefined}
+                data-menu-title={item.title}
                 data-testid={item.testID ?? identifier}
                 onFocus={() => {
                   setActive(identifier);
                   if (child?.id !== identifier) setChild(null);
                 }}
-                onPointerEnter={(event) => {
-                  cancelHover();
-                  if (event.pointerType !== 'mouse' || disabled || expanded)
+                onPointerMove={(event) => {
+                  // Scrolling to a keyboard match also fires pointerenter under
+                  // a stationary mouse. Only real movement should take focus.
+                  if (
+                    event.pointerType !== 'mouse' ||
+                    disabled ||
+                    expanded ||
+                    hoverTimer.current !== undefined
+                  )
                     return;
                   const row = event.currentTarget;
+                  if (document.activeElement !== row) typeahead.reset();
                   // Allow diagonal travel into the open panel across adjacent rows.
                   if (!child) row.focus({ preventScroll: true });
                   if (submenu || child) {

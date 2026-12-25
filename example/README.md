@@ -6,7 +6,10 @@ Try the menus in a browser or an [Expo](https://docs.expo.dev/) development buil
 - **[Inline sections](../README.md#inline-sections)** — In Inbox filters, open Labels and select Urgent or Low directly under Priority. On web and Android, press Down from Personal to skip disabled Shared and the Priority heading. Try both tooltip and dialog on Android.
 - **[Tap to read, hold for actions](src/Inbox.tsx)** — Tap Maya’s message to read it. Hold it and select Reply. The counters should show one read, one menu and one action. Hold Sam’s message and dismiss the menu to check that the read count stays at one. On Android, Maya’s row opens a dialog and Sam’s opens a tooltip.
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
+- **[Keyboard typeahead](../README.md#keyboard-typeahead)** — Open **Move to** under **Long menus** on web or Android with a keyboard. Type **mar** to scroll to Marketing while Accounting stays selected. Press Enter to select Marketing. Reopen and press **m** repeatedly to cycle past the disabled Market Research folder.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
+
+Watch the [folder picker demo](../docs/menu-interactions/folder-picker.gif) ([1080p MP4](../docs/menu-interactions/folder-picker.mp4)) to compare scrolling and tapping on iOS with keyboard typeahead on Android and web.
 
 Compare the Priority section with Urgent selected on [iOS](../docs/inline-sections/ios.png), [Android dialog](../docs/inline-sections/android-dialog.png), [Android tooltip](../docs/inline-sections/android-tooltip.png) and [web](../docs/inline-sections/web.png).
 
