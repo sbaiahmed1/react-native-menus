@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe('touch', () => {
   test.use({
-    viewport: { width: 375, height: 640 },
+    viewport: { width: 320, height: 640 },
     hasTouch: true,
     actionTimeout: 7000,
   });

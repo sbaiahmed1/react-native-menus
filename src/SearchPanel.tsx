@@ -225,6 +225,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // Let the web input shrink so Clear stays inside the field beside Cancel.
+    minWidth: 0,
     fontSize: 16,
     minHeight: 48,
     paddingHorizontal: 14,
