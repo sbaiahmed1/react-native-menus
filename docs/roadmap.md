@@ -16,13 +16,11 @@ Use the [browser suite](../e2e/menu.web.ts) and the [example app](../example/REA
 | Screen reader | Activate the row and access its menu independently. |
 | Call `ref.open()` on a supported platform | Open only the menu. |
 
+## Per-item roles
+
+[Inbox filters](../example/src/AdvancedMenu.tsx) demonstrates [actions, checkboxes and radio buttons](../README.md#inbox-filters) in one controlled menu. Check that Pinned and Unread toggle independently and only one of Date and Name is selected under Sort. Done should dismiss the menu without a selection indicator. Reopen to verify the choices.
+
 ## Proposed features
-
-### Per-item roles
-
-In a multi-select menu, [web](../src/MenuPanel.web.tsx) and [Android custom rows](../android/src/main/java/com/menu/MenuView.kt) currently treat every leaf as a checkbox, even Done. Let apps specify actions, checkboxes and radio choices on individual rows. Keep the current behavior when the role is omitted.
-
-In [Inbox filters](../example/src/AdvancedMenu.tsx), Unread and Pinned should toggle independently, Date and Name should be mutually exclusive under Sort, and Done should close the menu without being announced as an unchecked option. React should continue to own selection.
 
 ### Inline sections across platforms
 

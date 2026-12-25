@@ -63,11 +63,19 @@
       'multi',
       ['pinned', 'unread'],
       [
-        'Pinned',
-        'Unread',
-        'Flagged',
+        { title: 'Pinned', role: 'checkbox' },
+        { title: 'Unread', role: 'checkbox' },
+        { title: 'Flagged', role: 'checkbox' },
+        {
+          title: 'Sort by date',
+          identifier: 'date',
+          role: 'radio',
+          separatorBefore: true,
+        },
+        { title: 'Sort by name', identifier: 'name', role: 'radio' },
         {
           title: 'Done',
+          role: 'action',
           separatorBefore: true,
           keepOpenOnSelect: false,
         },
@@ -151,6 +159,7 @@
     index,
     mode,
     chosen,
+    sortBy,
     tree,
     flat,
     props,
@@ -187,6 +196,7 @@
     chosen = [...initial];
     flat = [];
     tree = items.map(build);
+    sortBy = flat.find((item) => item.role === 'radio')?.identifier;
     props = { ...defaults, keepOpenOnSelect: type === 'multi' };
     if (presetKeys[i] === 'inbox') props.activationMode = 'longPress';
     stack = [];
@@ -298,7 +308,8 @@
       if (!web && !android)
         field(box, 'Inline on iOS', node, 'iosDisplayInline', 'checkbox');
     } else {
-      field(box, 'State', node, 'state', ['', 'on', 'off', 'mixed']);
+      if (!node.role || node.role === 'checkbox')
+        field(box, 'State', node, 'state', ['', 'on', 'off', 'mixed']);
       field(box, 'Destructive', node, 'destructive', 'checkbox');
     }
     field(box, 'Disabled', node, 'disabled', 'checkbox');
@@ -392,7 +403,8 @@
     );
     if (hasPrimaryPress())
       jsx.push("      onPrimaryPress={() => console.log('Message opened')}");
-    if (!action)
+    if (sortBy) jsx.push('      selectedIdentifiers={[...selected, sortBy]}');
+    else if (!action)
       jsx.push('      selectedIdentifier' + (multi ? 's' : '') + '={selected}');
     const nl = String.fromCharCode(10);
     const code = [
@@ -409,6 +421,13 @@
               '(' +
               quote(multi ? chosen : chosen[0]) +
               ');',
+            ...(sortBy
+              ? [
+                  '  const [sortBy, setSortBy] = useState(' +
+                    quote(sortBy) +
+                    ');',
+                ]
+              : []),
             '',
           ]),
       '  return (',
@@ -420,8 +439,14 @@
         ? ['        console.log(identifier);']
         : multi
           ? [
-              ...(flat.some((n) => n.identifier === 'done')
-                ? ["        if (identifier === 'done') return;"]
+              ...(sortBy
+                ? [
+                    "        if (identifier === 'done') return;",
+                    "        if (identifier === 'date' || identifier === 'name') {",
+                    '          setSortBy(identifier);',
+                    '          return;',
+                    '        }',
+                  ]
                 : []),
               '        setSelected(ids => ids.includes(identifier)',
               '          ? ids.filter(id => id !== identifier)',
@@ -478,8 +503,10 @@
     } else pre.scrollTop = pos;
   }
   function selectItem(identifier) {
+    const role = flat.find((item) => item.identifier === identifier)?.role;
     if (mode === 'single') chosen = [identifier];
-    if (mode === 'multi' && identifier !== 'done')
+    if (role === 'radio') sortBy = identifier;
+    else if (mode === 'multi' && role !== 'action')
       chosen = chosen.includes(identifier)
         ? chosen.filter((id) => id !== identifier)
         : [...chosen, identifier];
@@ -517,7 +544,11 @@
         onPrimaryPress: hasPrimaryPress() ? readMessage : undefined,
         label: triggerLabel,
         selectedIdentifier: mode === 'single' ? chosen[0] : undefined,
-        selectedIdentifiers: mode === 'multi' ? chosen : undefined,
+        selectedIdentifiers: sortBy
+          ? [...chosen, sortBy]
+          : mode === 'multi'
+            ? chosen
+            : undefined,
         onMenuOpen: () => {
           feedback.textContent = 'Use the arrow keys to navigate';
         },
@@ -577,16 +608,20 @@
       : '';
     pop.replaceChildren();
     const current = stack.at(-1);
+    pop.setAttribute('aria-label', current?.title || props.title || caption);
     function heading(text, back = false) {
       const el = document.createElement(back ? 'button' : 'div');
       el.className = 'group';
       el.textContent = (back ? '‹  ' : '') + text;
-      if (back)
+      if (back) {
+        el.setAttribute('role', 'menuitem');
+        el.tabIndex = -1;
         el.onclick = () => {
           stack.pop();
           render();
-          pop.querySelector('button')?.focus();
+          pop.querySelector('button:enabled')?.focus();
         };
+      }
       pop.append(el);
     }
     if (current) heading(current.title, true);
@@ -599,18 +634,34 @@
       }
       const b = document.createElement('button');
       b.disabled = !!n.disabled;
+      b.tabIndex = -1;
       b.classList.toggle('sep', !!n.separatorBefore);
       b.classList.toggle('danger', !!n.destructive);
-      const state = n.state ?? (chosen.includes(n.identifier) ? 'on' : 'off');
-      if (
-        !n.children &&
-        (mode !== 'action' || n.state) &&
-        n.identifier !== 'done'
-      )
+      const selected =
+        n.role === 'radio'
+          ? n.identifier === sortBy
+          : chosen.includes(n.identifier);
+      const state = n.state ?? (selected ? 'on' : 'off');
+      const role =
+        n.role ??
+        (mode === 'single' && state !== 'mixed'
+          ? 'radio'
+          : mode === 'action' && !n.state
+            ? 'action'
+            : 'checkbox');
+      if (n.children || role === 'action') {
+        b.setAttribute('role', 'menuitem');
+        if (n.children) b.setAttribute('aria-haspopup', 'menu');
+      } else {
         b.setAttribute(
-          'aria-pressed',
+          'role',
+          role === 'radio' ? 'menuitemradio' : 'menuitemcheckbox'
+        );
+        b.setAttribute(
+          'aria-checked',
           state === 'mixed' ? 'mixed' : String(state === 'on')
         );
+      }
       const label = document.createElement('span');
       label.textContent = n.title;
       if (n.subtitle) {
@@ -629,27 +680,28 @@
       const mark = document.createElement('span');
       mark.className = 'mark';
       mark.setAttribute('aria-hidden', 'true');
-      mark.textContent = n.children
-        ? '›'
-        : state === 'mixed'
-          ? '−'
-          : state === 'on'
-            ? '✓'
-            : android && b.hasAttribute('aria-pressed')
-              ? '○'
-              : '';
+      if (n.children) mark.textContent = '›';
+      else if (state === 'mixed') mark.textContent = '−';
+      else if (android && n.role === 'radio')
+        mark.textContent = selected ? '◉' : '○';
+      else if (android && n.role === 'checkbox')
+        mark.textContent = state === 'on' ? '☑' : '☐';
+      else if (state === 'on') mark.textContent = '✓';
+      else if (android && b.hasAttribute('aria-checked'))
+        mark.textContent = '○';
       if (android && !n.children)
         mark.style.color =
           state === 'off'
             ? props.uncheckedColor || '#8e8e93'
             : props.checkedColor || '#007aff';
-      if (!android && b.querySelector('svg')) b.insertBefore(mark, label);
+      if (!android && (n.role || b.querySelector('svg')))
+        b.insertBefore(mark, label);
       else b.append(mark);
       b.onclick = () => {
         if (n.children) {
           stack.push(n);
           render();
-          pop.querySelector('button')?.focus();
+          pop.querySelector('button:enabled')?.focus();
           return;
         }
         selectItem(n.identifier);
@@ -664,19 +716,7 @@
       pop.append(b);
     }
     (current?.children ?? tree).forEach(row);
-    const x =
-      (props.menuOffsetX || 0) +
-      (({ start: 1, end: -1 }[props.menuAlignment] || 0) *
-        (pop.offsetWidth - trigger.offsetWidth)) /
-        2;
-    const dx = Math.max(0, (stage.clientWidth - pop.offsetWidth) / 2 - 5);
-    const y = Math.min(
-      stage.clientHeight - pop.offsetHeight - pop.offsetTop - 60,
-      Math.max(-8, props.menuOffsetY || 0)
-    );
-    s.transform = dialog
-      ? ''
-      : `translate(${Math.min(dx, Math.max(-dx, x))}px,${y}px)`;
+    positionMenu();
     feedback.textContent = props.disabled
       ? 'Trigger disabled'
       : message ||
@@ -688,6 +728,25 @@
               ? 'Hold the trigger to open'
               : 'Tap the trigger to open');
     source();
+  }
+  // Resizing the preview must not replace the focused menu item.
+  function positionMenu() {
+    if (!opened) return;
+    if (android && props.androidDisplayMode === 'dialog') {
+      pop.style.transform = '';
+      return;
+    }
+    const x =
+      (props.menuOffsetX || 0) +
+      (({ start: 1, end: -1 }[props.menuAlignment] || 0) *
+        (pop.offsetWidth - trigger.offsetWidth)) /
+        2;
+    const dx = Math.max(0, (stage.clientWidth - pop.offsetWidth) / 2 - 5);
+    const y = Math.min(
+      stage.clientHeight - pop.offsetHeight - pop.offsetTop - 60,
+      Math.max(-8, props.menuOffsetY || 0)
+    );
+    pop.style.transform = `translate(${Math.min(dx, Math.max(-dx, x))}px,${y}px)`;
   }
   function toggle() {
     stack = [];
@@ -708,12 +767,13 @@
   trigger.onclick = (e) => {
     if (suppressClick && e.detail !== 0) return;
     if (hasPrimaryPress() && !opened) return readMessage();
-    if (hasPrimaryPress() || props.activationMode === 'press' || !e.detail)
-      toggle();
+    if (!e.detail) {
+      if (!opened) toggle();
+      pop.querySelector('button:enabled')?.focus();
+    } else if (hasPrimaryPress() || props.activationMode === 'press') toggle();
   };
   trigger.onkeydown = (e) => {
     if (e.key === 'Escape') cancelHold();
-    if (!hasPrimaryPress()) return;
     if (
       e.key === 'ArrowDown' ||
       e.key === 'ArrowUp' ||
@@ -725,6 +785,26 @@
       all('.pop button:enabled')
         .at(e.key === 'ArrowUp' ? -1 : 0)
         ?.focus();
+    }
+  };
+  pop.onkeydown = (e) => {
+    if (e.key === 'Tab') {
+      toggle();
+      trigger.focus();
+      return;
+    }
+    const buttons = all('.pop button:enabled');
+    const active = buttons.indexOf(e.target);
+    if (active < 0) return;
+    const next = {
+      ArrowDown: (active + 1) % buttons.length,
+      ArrowUp: (active + buttons.length - 1) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    }[e.key];
+    if (typeof next === 'number') {
+      e.preventDefault();
+      buttons[next].focus();
     }
   };
   trigger.oncontextmenu = (e) => {
@@ -802,7 +882,5 @@
   document.addEventListener('site-theme', () => {
     if (!web && props.themeVariant === 'system') render();
   });
-  new window.ResizeObserver(() => {
-    if (opened) render();
-  }).observe(stage);
+  new window.ResizeObserver(positionMenu).observe(stage);
 })();

@@ -9,7 +9,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { View, useColorScheme } from 'react-native';
 import type { MenuViewProps, NativeRef } from './index';
-import { createItemState } from './menuItems';
+import { createLevelResolver } from './menuItems';
 import { MenuPanel } from './MenuPanel.web';
 
 const useBrowserLayoutEffect =
@@ -261,7 +261,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
                 rtl={!!rtl}
                 fromEnd={last.current}
                 close={close}
-                itemState={createItemState(
+                resolveLevel={createLevelResolver(
                   selectedIdentifiers,
                   keepOpenOnSelect,
                   selectedIdentifier

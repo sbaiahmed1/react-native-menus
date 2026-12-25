@@ -16,7 +16,7 @@ using namespace facebook::react;
 static auto menuFields(const MenuViewMenuItemsStruct &item)
 {
     return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol, item.iosImage, item.iconSize,
-                    item.checked, item.mixed, item.keepOpenOnSelect, item.destructive, item.disabled,
+                    item.role, item.checked, item.mixed, item.keepOpenOnSelect, item.destructive, item.disabled,
                     item.iosDisplayInline, item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
                     item.accessibilityHint, item.testID);
 }
@@ -439,6 +439,13 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
             if (item.disabled) action.attributes |= UIMenuElementAttributesDisabled;
             if (@available(iOS 16.0, *)) {
                 if (item.keepOpenOnSelect) action.attributes |= UIMenuElementAttributesKeepsMenuPresented;
+            }
+            // UIKit draws both kinds of choices with native checkmarks. A
+            // menu-wide singleSelection option would also clear checkboxes.
+            if (item.role == "radio") {
+                action.accessibilityHint = NSLocalizedString(@"Select one option", @"Radio menu item");
+            } else if (item.role == "checkbox") {
+                action.accessibilityHint = NSLocalizedString(@"Toggle this option", @"Checkbox menu item");
             }
             action.state = item.mixed ? UIMenuElementStateMixed :
                 (item.checked ? UIMenuElementStateOn : UIMenuElementStateOff);

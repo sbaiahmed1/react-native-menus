@@ -1,14 +1,14 @@
 /// <reference lib="dom" />
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { MenuItem, MenuViewProps } from './index';
-import type { createItemState } from './menuItems';
+import type { createLevelResolver } from './menuItems';
 
 interface PanelProps {
   id: string;
   anchor: HTMLElement;
   items: readonly MenuItem[];
   options: MenuViewProps;
-  itemState: ReturnType<typeof createItemState>;
+  resolveLevel: ReturnType<typeof createLevelResolver>;
   label: string;
   title?: string;
   dark: boolean;
@@ -22,15 +22,18 @@ const inset = 6;
 const submenuGap = 8;
 
 function Indicator({
+  role,
   checked,
   mixed,
   dark,
 }: {
+  role: MenuItem['role'];
   checked: boolean;
   mixed: boolean;
   dark: boolean;
 }) {
   const accent = dark ? '#9ebaff' : '#3458da';
+  const marked = checked || mixed;
   return (
     <span
       aria-hidden
@@ -42,26 +45,46 @@ function Indicator({
         flexShrink: 0,
       }}
     >
-      {(checked || mixed) && (
+      {role === 'radio' ? (
         <svg width="18" height="18" viewBox="0 0 18 18">
-          <rect
-            x="1"
-            y="1"
-            width="16"
-            height="16"
-            rx="5"
-            fill={accent}
-            fillOpacity={mixed ? 0.16 : 1}
-          />
-          <path
-            d={mixed ? 'M5.5 9h7' : 'M5 9.2l2.6 2.6 5.4-5.6'}
+          <circle
+            cx="9"
+            cy="9"
+            r="7.5"
+            stroke={checked ? accent : 'currentColor'}
+            strokeOpacity={checked ? 1 : 0.6}
+            strokeWidth="1.5"
             fill="none"
-            stroke={mixed ? accent : dark ? '#182442' : 'white'}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
           />
+          {checked && <circle cx="9" cy="9" r="4.5" fill={accent} />}
         </svg>
+      ) : (
+        (role === 'checkbox' || marked) && (
+          <svg width="18" height="18" viewBox="0 0 18 18">
+            <rect
+              x="1"
+              y="1"
+              width="16"
+              height="16"
+              rx="5"
+              fill={marked ? accent : 'none'}
+              fillOpacity={mixed ? 0.16 : 1}
+              stroke={marked ? 'none' : 'currentColor'}
+              strokeOpacity="0.6"
+              strokeWidth="1.5"
+            />
+            {marked && (
+              <path
+                d={mixed ? 'M5.5 9h7' : 'M5 9.2l2.6 2.6 5.4-5.6'}
+                fill="none"
+                stroke={mixed ? accent : dark ? '#182442' : 'white'}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+          </svg>
+        )
       )}
     </span>
   );
@@ -114,7 +137,7 @@ export function MenuPanel(props: PanelProps) {
     anchor,
     items,
     options,
-    itemState,
+    resolveLevel,
     label,
     title,
     dark,
@@ -136,10 +159,19 @@ export function MenuPanel(props: PanelProps) {
   const reduceMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
   ).matches;
-  const reserveIndicator =
-    options.selectedIdentifier !== undefined ||
-    options.selectedIdentifiers !== undefined ||
-    items.some((item) => item.state !== undefined);
+  const resolved = React.useMemo(
+    () => resolveLevel(items),
+    [items, resolveLevel]
+  );
+  const roles = items.map((item) => {
+    if (item.children?.length) return 'action';
+    if (item.role) return item.role;
+    if (options.selectedIdentifiers !== undefined || item.state === 'mixed')
+      return 'checkbox';
+    if (options.selectedIdentifier !== undefined) return 'radio';
+    return item.state !== undefined ? 'checkbox' : 'action';
+  });
+  const reserveIndicator = roles.some((role) => role !== 'action');
 
   function cancelHover() {
     window.clearTimeout(hoverTimer.current);
@@ -229,7 +261,7 @@ export function MenuPanel(props: PanelProps) {
     options.onMenuSelect?.({
       nativeEvent: { identifier, title: name },
     } as Parameters<NonNullable<MenuViewProps['onMenuSelect']>>[0]);
-    if (!itemState(item).keepOpenOnSelect) close();
+    if (!(item.keepOpenOnSelect ?? options.keepOpenOnSelect)) close();
   }
 
   return (
@@ -356,13 +388,9 @@ export function MenuPanel(props: PanelProps) {
         {items.map((item, index) => {
           const { identifier, children, disabled } = item;
           const submenu = !!children?.length;
-          const { checked, mixed } = itemState(item);
+          const { checked, mixed, role } = resolved[index]!;
           const expanded = submenu && branch === item;
-          const checkable =
-            !submenu &&
-            (item.state !== undefined ||
-              options.selectedIdentifiers !== undefined ||
-              options.selectedIdentifier !== undefined);
+          const checkable = roles[index] !== 'action';
           const highlighted = expanded || active === identifier;
           return (
             <React.Fragment key={identifier}>
@@ -379,9 +407,7 @@ export function MenuPanel(props: PanelProps) {
                 role={
                   !checkable
                     ? 'menuitem'
-                    : options.selectedIdentifier !== undefined &&
-                        options.selectedIdentifiers === undefined &&
-                        !mixed
+                    : roles[index] === 'radio'
                       ? 'menuitemradio'
                       : 'menuitemcheckbox'
                 }
@@ -448,7 +474,12 @@ export function MenuPanel(props: PanelProps) {
                 }}
               >
                 {reserveIndicator && (
-                  <Indicator checked={checked} mixed={mixed} dark={dark} />
+                  <Indicator
+                    role={role}
+                    checked={checked}
+                    mixed={mixed}
+                    dark={dark}
+                  />
                 )}
                 <span style={{ flex: 1, overflowWrap: 'anywhere' }}>
                   {item.title}

@@ -18,6 +18,7 @@ const capabilities = getMenuCapabilities();
 const filters: readonly MenuItem[] = [
   {
     identifier: 'pinned',
+    role: 'checkbox',
     title: 'Pinned',
     subtitle: 'Keep at the top',
     iosSymbol: 'pin.fill',
@@ -28,6 +29,7 @@ const filters: readonly MenuItem[] = [
   },
   {
     identifier: 'unread',
+    role: 'checkbox',
     title: 'Unread',
     iosSymbol: 'envelope.badge.fill',
     androidIcon: 'android:ic_dialog_email',
@@ -84,13 +86,20 @@ const filters: readonly MenuItem[] = [
     ],
   },
   {
+    identifier: 'sort',
+    title: 'Sort',
+    iosSymbol: 'arrow.up.arrow.down',
+    children: [
+      { identifier: 'date', title: 'Date', role: 'radio' },
+      { identifier: 'name', title: 'Name', role: 'radio' },
+    ],
+  },
+  {
     identifier: 'done',
     title: 'Done',
+    role: 'action',
     separatorBefore: true,
     keepOpenOnSelect: false,
-    iosSymbol: 'checkmark',
-    androidIcon: 'android:checkbox_on_background',
-    iconSize: 20,
   },
 ];
 
@@ -103,6 +112,7 @@ const alignments = ['start', 'center', 'end'] as const;
 export default function AdvancedMenu() {
   const [partial, setPartial] = useState(true);
   const [selected, setSelected] = useState(['pinned']);
+  const [sort, setSort] = useState('date');
   const [alignment, setAlignment] =
     useState<(typeof alignments)[number]>('end');
   const [tooltip, setTooltip] = useState(true);
@@ -114,7 +124,7 @@ export default function AdvancedMenu() {
       </Text>
       <Text style={styles.description}>
         {capabilities.supportsKeepOpenOnSelect
-          ? 'Select several filters, then tap Done.'
+          ? 'Choose filters and a sort order, then tap Done.'
           : 'Reopen to choose another filter.'}
       </Text>
       <Text style={styles.caption}>Menu alignment</Text>
@@ -146,7 +156,7 @@ export default function AdvancedMenu() {
         </View>
       )}
       <MenuView
-        accessibilityLabel={`Filter messages, ${selected.length} selected`}
+        accessibilityLabel={`Filter messages, ${selected.length} selected, sorted by ${sort}`}
         menuAlignment={alignment}
         menuOffsetY={4}
         androidMenuWidth={310}
@@ -156,7 +166,7 @@ export default function AdvancedMenu() {
         iosElementSize="large"
         androidDisplayMode={tooltip ? 'tooltip' : 'dialog'}
         menuItems={partial ? partialFilters : filters}
-        selectedIdentifiers={selected}
+        selectedIdentifiers={[...selected, sort]}
         keepOpenOnSelect
         hapticFeedback="selection"
         hapticOnOpen
@@ -164,6 +174,10 @@ export default function AdvancedMenu() {
         onMenuClose={() => setVisible(false)}
         onMenuSelect={({ nativeEvent: { identifier } }) => {
           if (identifier === 'done') return;
+          if (identifier === 'date' || identifier === 'name') {
+            setSort(identifier);
+            return;
+          }
           if (identifier === 'unread') setPartial(false);
           setSelected((ids) =>
             ids.includes(identifier)
@@ -181,7 +195,8 @@ export default function AdvancedMenu() {
         {visible ? 'Open' : 'Closed'} ·{' '}
         {selected
           .map((id) => id.charAt(0).toUpperCase() + id.slice(1))
-          .join(', ') || 'No filters'}
+          .join(', ') || 'No filters'}{' '}
+        · Sort by {sort}
       </Text>
     </View>
   );

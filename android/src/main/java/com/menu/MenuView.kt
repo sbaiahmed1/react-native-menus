@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CheckBox
@@ -534,7 +535,10 @@ class MenuView(context: Context) : FrameLayout(context) {
         if (tooltip && !multiple && menuAlignment == "auto" &&
             androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
             androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
-            mixedItems.isEmpty() && menuItems.none { !it.subtitle.isNullOrEmpty() || it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null }) {
+            mixedItems.isEmpty() && menuItems.none {
+                it.role == "checkbox" || it.role == "radio" || !it.subtitle.isNullOrEmpty() ||
+                    it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null
+            }) {
             showTooltipMenu()
             return
         }
@@ -886,8 +890,14 @@ class MenuView(context: Context) : FrameLayout(context) {
         menuItems.forEachIndexed { index, item ->
             val enabled = !item.disabled
             val submenu = item.children.isNotEmpty()
-            val indicator = if (multiple) CheckBox(context) else RadioButton(context)
-            indicator.apply {
+            val indicator = when {
+                submenu || item.role == "action" -> null
+                item.role == "checkbox" -> CheckBox(context)
+                item.role == "radio" -> RadioButton(context)
+                multiple -> CheckBox(context)
+                else -> RadioButton(context)
+            }
+            indicator?.apply {
                 isEnabled = enabled
                 isChecked = isSelected(item.identifier)
                 layoutParams = LinearLayout.LayoutParams(
@@ -974,19 +984,19 @@ class MenuView(context: Context) : FrameLayout(context) {
                     }
                 }
 
-                // Accessibility delegate to make the row act like a radio button
+                // Expose the entire row as a single button, checkbox or radio button.
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                         super.onInitializeAccessibilityNodeInfo(host, info)
                         val mixed = item.identifier in mixedItems
                         val legacyMixed = mixed && android.os.Build.VERSION.SDK_INT < 30
                         info.className = when {
-                            submenu || legacyMixed -> Button::class.java.name
+                            indicator == null || legacyMixed -> Button::class.java.name
                             mixed -> CheckBox::class.java.name
                             else -> indicator.javaClass.name
                         }
-                        info.isCheckable = !submenu && !legacyMixed
-                        info.isChecked = !submenu && !mixed && indicator.isChecked
+                        info.isCheckable = indicator != null && !legacyMixed
+                        info.isChecked = !mixed && indicator?.isChecked == true
                         info.isSelected = info.isChecked
                         // Surface the test id the way React Native does for `testID`
                         // (ReactAccessibilityDelegate sets viewIdResourceName), so black-box
@@ -1074,7 +1084,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setTextColor(item.tintColor ?: getTextColor())
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
-            } else {
+            } else if (indicator != null) {
                 itemContainer.addView(indicator)
                 val standardMark = indicator.buttonDrawable
                 val standardTint = indicator.buttonTintList
@@ -1082,8 +1092,10 @@ class MenuView(context: Context) : FrameLayout(context) {
                 var showingMixed = false
                 // Keep the focusable row attached when a controlled selection changes.
                 val update: () -> Unit = {
-                    indicator.isChecked = isSelected(item.identifier)
+                    val checked = isSelected(item.identifier)
                     val mixed = item.identifier in mixedItems
+                    val changed = indicator.isChecked != checked || mixed != showingMixed
+                    indicator.isChecked = checked
                     if (mixed != showingMixed) {
                         showingMixed = mixed
                         val partial = context.getString(R.string.react_native_menus_mixed)
@@ -1101,6 +1113,11 @@ class MenuView(context: Context) : FrameLayout(context) {
                             indicator.buttonDrawable = standardMark
                             indicator.buttonTintList = standardTint
                         }
+                    }
+                    // The row owns the accessibility node. Changing its hidden
+                    // indicator alone leaves the previous radio choice cached.
+                    if (changed && itemContainer.isAttachedToWindow) {
+                        itemContainer.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
                     }
                 }
                 rowUpdates.add(update)
