@@ -42,7 +42,7 @@
 In an inbox, select **Unread** and **Pinned**, then open **Labels** and choose **Work**. One `MenuView` definition and one selection handler cover that flow on iOS, Android, and web.
 
 - **Keep your trigger.** Wrap the button, list row, or toolbar icon you already use. No Expo dependency is required.
-- **Define the menu as data.** Map folders, labels, or permissions to typed `MenuItem` objects. Add `children` to turn a row into a submenu.
+- **Define the menu as data.** Map folders, labels, or permissions to typed `MenuItem` objects. Show related choices in a submenu or an inline section.
 - **Control selection in React.** Store selected IDs in React. Let people pick several filters before tapping **Done** on iOS 16+, Android, and web.
 
 [Try multi-select](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=filters) · [See the inbox example](https://sbaiahmed1.github.io/react-native-menus/docs/#inbox-filters)
@@ -88,7 +88,7 @@ By default, click the trigger or press Enter, Space, Arrow Up or Arrow Down to o
 
 Use Up, Down, Home and End to navigate, and Left and Right to move between levels. Escape goes back one level or closes the menu. Tab and outside clicks dismiss it. On touchscreens, tap the submenu heading to return.
 
-Web supports controlled selection, mixed states, nested menus, `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, inline sections, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
+Web supports controlled selection, mixed states, nested menus, [inline sections](#inline-sections), `keepOpenOnSelect`, refs, alignment, offsets in CSS pixels and light or dark themes. Row selectors use `data-testid` with `testID` or the item identifier. Callbacks expose the documented `nativeEvent` payload. Native icons, haptics, minimum hit-area expansion and platform-specific sizing and colors are ignored. Size the trigger content for touch use.
 
 To try it locally, run `yarn` and `yarn example web` from the repository root. The [Expo example](example/README.md#running) uses the same [inbox filters](example/src/AdvancedMenu.tsx) on all three platforms. The [website playground](https://sbaiahmed1.github.io/react-native-menus/playground/) renders the package’s web component and generates TypeScript as you edit props.
 
@@ -225,7 +225,7 @@ Try the [interactive menu](https://sbaiahmed1.github.io/react-native-menus/playg
 | --- | --- |
 | `action` | Always a plain command, even when its ID appears in the selection. Ignores `state`. Use `keepOpenOnSelect: false` for a closing action like Done. |
 | `checkbox` | Independent of other choices. Supports `on`, `off` and `mixed`. |
-| `radio` | At most one explicit radio choice is checked per menu level. Use separate submenus for independent groups. A separator only changes appearance. |
+| `radio` | At most one explicit radio choice is checked per sibling list. Use separate submenus or inline sections for independent groups. A separator only changes appearance. |
 
 Omitting `role` preserves existing behavior. Submenu parents ignore it. If several sibling radios match, the first with `state: 'on'` wins. Otherwise, the first matching ID in menu order wins. Radio items with `state: 'off'` or `'mixed'` stay unchecked.
 
@@ -236,6 +236,36 @@ On Android, tap the submenu heading to go up one level. System Back goes up a le
 `start` and `end` follow the layout direction. iOS and Android can shift anchored menus to fit the screen. Android bottom dialogs ignore `menuAlignment`. UIKit controls title colors on iOS, so use `iosSymbol` with `tintColor` to distinguish actions.
 
 If an open Android system tooltip receives updated items or selection, it switches to custom rows and starts at the top. Android’s system popup does not expose its scroll position. For live updates, set an explicit alignment such as `menuAlignment="start"` to use custom rows from the beginning. Mixed and checked state changes then keep the focused row and scroll position.
+
+## Inline sections
+
+Set `displayInline: true` on an item with children to show them under its title in the current menu. In [Inbox filters](example/src/AdvancedMenu.tsx), opening **Labels** reveals **Urgent** and **Low** under **Priority** in one step.
+
+```tsx
+import type { MenuItem } from 'react-native-menus';
+
+const labels: MenuItem = {
+  identifier: 'labels',
+  title: 'Labels',
+  children: [
+    { identifier: 'work', title: 'Work', role: 'checkbox' },
+    {
+      identifier: 'priority',
+      title: 'Priority',
+      displayInline: true,
+      separatorBefore: true,
+      children: [
+        { identifier: 'urgent', title: 'Urgent', role: 'checkbox' },
+        { identifier: 'low', title: 'Low', role: 'checkbox' },
+      ],
+    },
+  ],
+};
+```
+
+Pass `menuItems={[labels]}` to `MenuView`. Keyboard navigation skips the heading. Only leaf items fire `onMenuSelect`, and their selection and dismissal rules stay the same. A disabled section shows a disabled row with its children hidden. An empty `children` array leaves the item selectable.
+
+Submenus remain the default. Use `iosDisplayInline` for an iOS-only section. Either flag enables inline display on iOS. Rebuild native apps after upgrading to use `displayInline`. [Try inline groups in the playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inline).
 
 ## Platform capabilities
 
@@ -300,14 +330,15 @@ export function Actions() {
 | `identifier` | **Required.** Unique string ID across the entire menu tree. |
 | `title` | **Required.** Visible string label. |
 | `subtitle` | Secondary text below the title on supported menu rows. |
-| `children` | Nonempty array of items that turns this row into a submenu. |
+| `children` | Nonempty array of items that creates a submenu by default. |
 | `role` | Optional [leaf role](#inbox-filters) of `action`, `checkbox` or `radio`. Exported as `MenuItemRole`. |
 | `keepOpenOnSelect` | Override the menu's setting for this action. |
 | `disabled` | Show the item but prevent selection. |
 | `destructive` | Mark an action such as Delete as destructive. |
 | `separatorBefore` | Start a new group. Ignored on the first item. |
 | `state` | Set a selectable leaf to `on`, `off` or `mixed`. Explicit state overrides both selection props. Only checkboxes and rows without a role support `mixed`. A tap emits the usual selection event so your app can update the state. |
-| `iosDisplayInline` | Display a submenu’s children under its title on iOS. Android retains the submenu. |
+| `displayInline` | Show children in an [inline section](#inline-sections) on iOS, Android and web. Defaults to `false`. |
+| `iosDisplayInline` | Show children inline on iOS only. Android and web ignore this flag. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
 | `iconSize` | Requested icon size in points or dp (12–48). UIKit may adjust the final size. |
@@ -353,7 +384,7 @@ await element(by.id('sort-menu')).tap();
 await element(by.id('date')).tap();
 ```
 
-Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, Android icons, item tints, explicit alignment, sizing, offsets, corner radius, elevation, multiple selection, mixed states, keep-open actions or submenus use an anchored window with custom native rows.
+Simple Android tooltips use the platform popup menu. Its group dividers require API 28+. For visible dividers on older devices, use the default dialog. Tooltips with subtitles, Android icons, item tints, explicit alignment, sizing, offsets, corner radius, elevation, multiple selection, mixed states, keep-open actions, inline sections or submenus use an anchored window with custom native rows.
 
 ## Example app
 

@@ -71,7 +71,7 @@ const filters: readonly MenuItem[] = [
       {
         identifier: 'priority',
         title: 'Priority',
-        iosDisplayInline: true,
+        displayInline: true,
         separatorBefore: true,
         children: [
           {
@@ -160,7 +160,7 @@ export default function AdvancedMenu() {
         menuAlignment={alignment}
         menuOffsetY={4}
         androidMenuWidth={310}
-        androidMenuMaxHeight={360}
+        androidMenuMaxHeight={460}
         androidMenuCornerRadius={16}
         androidMenuElevation={10}
         iosElementSize="large"

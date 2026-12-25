@@ -14,7 +14,7 @@ export function capabilitiesFor(os: string, version: string | number) {
     supportsSubmenus: web || supported,
     supportsMixedState: web || supported,
     supportsCustomIcons: supported,
-    supportsInlineSections: ios,
+    supportsInlineSections: web || supported,
     supportsElementSize: ios && major >= 16,
     supportsHapticFeedback: supported,
   } as const;

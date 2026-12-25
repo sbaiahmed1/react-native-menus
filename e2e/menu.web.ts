@@ -86,7 +86,9 @@ test('one menu keeps checkboxes, radio choices and actions independent', async (
   await expect(date).not.toBeChecked();
 });
 
-test('mixed state, deep submenus and keep-open overrides', async ({ page }) => {
+test('inline sections skip headings and disabled rows without adding a menu level', async ({
+  page,
+}) => {
   await page.getByRole('button', { name: /Filter messages,/ }).click();
   await expect(page.getByTestId('unread')).toHaveAttribute(
     'aria-checked',
@@ -98,17 +100,50 @@ test('mixed state, deep submenus and keep-open overrides', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('work')).toBeFocused();
+  const priority = page.getByRole('group', { name: 'Priority' });
+  await expect(priority).toBeVisible();
+  await expect(priority).not.toHaveAttribute('aria-checked');
+  await expect(priority.getByText('Priority')).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(2);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('personal')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(priority.getByTestId('urgent')).toBeFocused();
   await page.keyboard.press('End');
-  await page.keyboard.press('ArrowRight');
+  await expect(priority.getByTestId('low')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('urgent')).toBeChecked();
-  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('urgent')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('labels')).toBeFocused();
   await page.getByTestId('done').click();
   await expect(page.getByTestId('filter-status')).toContainText(
     'Closed · Pinned, Unread, Urgent'
   );
+});
+
+test('nested inline sections keep radio groups independent and respect disabled parents', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByRole('button', { name: 'Sort options' }).click();
+  const sort = page.getByRole('group', { name: 'Sort' });
+  const order = sort.getByRole('group', { name: 'Order' });
+  await expect(sort.getByTestId('date')).toBeFocused();
+  await expect(sort.getByTestId('date')).toBeChecked();
+  await expect(sort.getByTestId('name')).not.toBeChecked();
+  await expect(order.getByTestId('ascending')).not.toBeChecked();
+  await expect(order.getByTestId('descending')).toBeChecked();
+  await expect(page.getByTestId('locked')).toBeDisabled();
+  await expect(page.getByTestId('remove')).toHaveCount(0);
+  // The iOS-only flag keeps this a regular submenu on web.
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('branch')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('hide')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('branch')).toBeFocused();
 });
 
 test('context activation, disabled items and outside dismissal', async ({
@@ -163,6 +198,10 @@ test.describe('touch', () => {
     await page.getByTestId('labels').tap();
     const menu = page.getByRole('menu', { name: 'Labels' });
     await expect(menu).toBeInViewport({ ratio: 1 });
+    await menu.getByText('Priority').tap();
+    await expect(menu.getByTestId('low')).not.toBeChecked();
+    await menu.getByTestId('low').tap();
+    await expect(menu.getByTestId('low')).toBeChecked();
     await page.getByRole('menuitem', { name: 'Back from Labels' }).tap();
     await expect(menu).toHaveCount(0);
     await expect(page.getByTestId('labels')).toBeFocused();
@@ -322,7 +361,7 @@ test('press mode, ref commands and disabled triggers never invoke the primary ac
 }) => {
   await page.goto('/?fixture');
   await page.getByText('Show dialog').click();
-  const trigger = page.getByRole('button', { name: 'Options' });
+  const trigger = page.getByRole('button', { name: 'Options', exact: true });
   await trigger.click();
   await page.keyboard.press('Escape');
   await page.getByText('Toggle long press').click();
@@ -381,6 +420,7 @@ test('the styled trigger opens inside its modal and mirrors RTL icons', async ({
   const trigger = dialog.getByRole('button', { name: 'Options' });
   await expect(trigger).toHaveCSS('height', '90px');
   await trigger.click({ position: { x: 4, y: 80 } });
+  await expect(dialog.getByTestId('actions')).toHaveRole('group');
   await expect(dialog.getByTestId('remove')).toBeFocused();
   const control = await trigger.boundingBox();
   const popup = await dialog.getByRole('menu').boundingBox();

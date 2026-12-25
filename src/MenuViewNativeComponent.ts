@@ -32,7 +32,9 @@ export interface NativeMenuItem {
    * dialog mode if you need visible dividers on API 24–27.
    */
   separatorBefore?: boolean;
-  /** Present children as a titled inline section on iOS. */
+  /** Show children under a non-selectable heading in the current menu. */
+  displayInline?: boolean;
+  /** Present children inline on iOS only. Either inline flag enables it on iOS. */
   iosDisplayInline?: boolean;
   // iOS-only: SF Symbol name to show beside the title
   iosSymbol?: string;

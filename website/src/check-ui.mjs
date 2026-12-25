@@ -161,7 +161,21 @@ try {
             page.getByRole('button', { name: 'Copy code' })
           ).toBeFocused();
         }
+        await page.getByRole('button', { name: 'Web', exact: true }).click();
         await page.getByRole('button', { name: 'Inline groups' }).click();
+        await expect(page.locator('.sample')).toContainText(
+          'displayInline: true'
+        );
+        await trigger.click();
+        await expect(page.getByTestId('theme')).toHaveRole('group');
+        await expect(page.getByTestId('system')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await page
+          .getByRole('button', { name: 'Android', exact: true })
+          .click();
+        await expect(
+          page.getByRole('group', { name: 'Theme', exact: true })
+        ).toBeVisible();
         await page.getByRole('button', { name: 'iOS', exact: true }).click();
         await page.locator('.fields [name=title]').fill('Display settings');
         const settings = page.getByRole('menu', { name: 'Display settings' });
@@ -173,6 +187,26 @@ try {
           2
         );
         await page.locator('.itemEdit summary').click();
+        await page.locator('[name=displayInline]').uncheck();
+        await expect(
+          settings.getByRole('menuitem', { name: 'Theme' })
+        ).toHaveAttribute('aria-haspopup', 'menu');
+        await page.locator('[name=iosDisplayInline]').check();
+        await expect(theme).toBeVisible();
+        await page
+          .getByRole('button', { name: 'Android', exact: true })
+          .click();
+        await expect(
+          settings.getByRole('menuitem', { name: 'Theme' })
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Web', exact: true }).click();
+        await trigger.click();
+        await expect(page.getByTestId('theme')).toHaveAttribute(
+          'aria-haspopup',
+          'menu'
+        );
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'iOS', exact: true }).click();
         await page.locator('[name=editing]').selectOption('dark');
         await page.locator('[name=state]').selectOption('on');
         await expect(
