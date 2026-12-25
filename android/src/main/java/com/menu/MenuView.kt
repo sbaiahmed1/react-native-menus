@@ -3,6 +3,7 @@ package com.menu
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -490,9 +491,51 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private var pendingScrollY = 0
+    private var typedPrefix = ""
+    private var lastTypedAt = 0L
+
+    private fun handleTypeahead(host: ViewGroup, event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || event.isCanceled) return false
+        if (event.keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || event.keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
+            return false
+        }
+        val code = event.unicodeChar
+        // Dead keys have a negative code. Leave shortcuts and activation keys to Android.
+        if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed ||
+            code <= 0 || Character.isISOControl(code) || Character.isSpaceChar(code)) {
+            typedPrefix = ""
+            return false
+        }
+
+        val key = String(Character.toChars(code)).lowercase()
+        val extend = typedPrefix.isNotEmpty() && typedPrefix != key && event.eventTime - lastTypedAt < 700
+        typedPrefix = if (extend) typedPrefix + key else key
+        lastTypedAt = event.eventTime
+
+        // Inline children share this level. Only a fresh or repeated letter skips the current match.
+        val items = currentItems()
+        val focused = host.findFocus()?.tag
+        val index = items.indexOfFirst { it.identifier == focused }
+        val start = if (extend && index >= 0) index else index + 1
+        for (offset in items.indices) {
+            val item = items[(start + offset) % items.size]
+            if (item.disabled || item.isSection || !item.title.trimStart().lowercase().startsWith(typedPrefix)) continue
+            val row = host.findViewWithTag<View>(item.identifier) ?: continue
+            // Re-requesting focus alone won't scroll an already focused row back into view.
+            if (row.isFocused) {
+                row.requestRectangleOnScreen(Rect(0, 0, row.width, row.height), true)
+            } else {
+                row.requestFocus()
+            }
+            return true
+        }
+        typedPrefix = ""
+        return true
+    }
 
     private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
+        typedPrefix = ""
         val keyboard = host.hasFocus() && !host.isInTouchMode
         val previousTarget = if (preserveScroll && keyboard) host.findFocus()?.tag else null
         // A second prop transaction can replace a new scroll view before its first layout.
@@ -507,6 +550,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private fun menuDismissed() {
+        typedPrefix = ""
         pendingScrollY = 0
         path.clear()
         rowUpdates.clear()
@@ -565,6 +609,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun showCustomMenu(tooltip: Boolean) {
         val host = object : FrameLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (handleTypeahead(this, event)) return true
                 val backKey = if (layoutDirection == LAYOUT_DIRECTION_RTL)
                     KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                 val escape = event.keyCode == KeyEvent.KEYCODE_ESCAPE
@@ -1231,6 +1276,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     }
 
     private fun selectMenuItem(identifier: String, title: String) {
+        typedPrefix = ""
         if (selectionHaptic) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         sendMenuSelection(identifier, title)
     }

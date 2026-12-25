@@ -27,6 +27,115 @@ test('controlled selection, refs and focus restoration', async ({ page }) => {
   ).toBeFocused();
 });
 
+test('typeahead scrolls to the matching enabled folder without selecting it', async ({
+  page,
+}) => {
+  const trigger = page.getByTestId('folder-picker');
+  await trigger.click();
+  await expect(page.getByRole('menuitemradio')).toHaveCount(60);
+  const marketing = page.getByTestId('marketing');
+  await expect(page.getByTestId('market-research')).toBeDisabled();
+  await expect(marketing).not.toBeInViewport();
+  await page.keyboard.type('Mar');
+  await expect(marketing).toBeFocused();
+  await expect(marketing).toBeInViewport();
+  await expect(marketing).not.toBeChecked();
+  await expect(page.getByTestId('accounting')).toBeChecked();
+  await expect(trigger).toHaveAccessibleName('Move to folder, Accounting');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(trigger).toHaveAccessibleName('Move to folder, Marketing');
+  await expect(trigger).toBeFocused();
+});
+
+test('typeahead reveals a match even when it already has focus', async ({
+  page,
+}) => {
+  await page.getByTestId('folder-picker').press('ArrowUp');
+  const workshops = page.getByTestId('workshops');
+  await expect(workshops).toBeFocused();
+  await page.getByRole('menu').evaluate((menu) => menu.scrollTo(0, 0));
+  await expect(workshops).not.toBeInViewport();
+  await page.keyboard.press('w');
+  await expect(workshops).toBeFocused();
+  await expect(workshops).toBeInViewport();
+  await expect(page.getByTestId('accounting')).toBeChecked();
+});
+
+test('scrolling under a stationary mouse keeps focus on the keyboard match', async ({
+  page,
+}) => {
+  await page.getByTestId('folder-picker').click();
+  await page.getByTestId('analytics').hover();
+  await page.keyboard.press('m');
+  await expect(page.getByTestId('analytics')).not.toBeInViewport();
+  await expect(page.getByTestId('management')).toBeFocused();
+  await page.getByTestId('marketing').hover();
+  await expect(page.getByTestId('marketing')).toBeFocused();
+});
+
+test('repeated letters cycle and wrap, while a pause starts a new prefix', async ({
+  page,
+}) => {
+  await page.getByTestId('folder-picker').press('Enter');
+  for (const id of [
+    'management',
+    'marketing',
+    'media',
+    'meeting-notes',
+    'management',
+  ]) {
+    await page.keyboard.press('m');
+    await expect(page.getByTestId(id)).toBeFocused();
+  }
+  await page.keyboard.type('ar');
+  await expect(page.getByTestId('marketing')).toBeFocused();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('d');
+  await expect(page.getByTestId('data')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('folder-picker').press('Enter');
+  await page.keyboard.press('m');
+  await expect(page.getByTestId('management')).toBeFocused();
+});
+
+test('typeahead stays in the active submenu and includes inline actions', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: /Filter messages,/ }).click();
+  await page.keyboard.press('l');
+  await expect(page.getByTestId('labels')).toBeFocused();
+  await expect(page.getByRole('menu')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('work')).toBeFocused();
+  await page.keyboard.press('u');
+  await expect(page.getByTestId('urgent')).toBeFocused();
+  await expect(page.getByTestId('urgent')).not.toBeChecked();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('l');
+  await expect(page.getByTestId('low')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('u');
+  await expect(page.getByTestId('unread')).toBeFocused();
+});
+
+test('typeahead ignores shortcuts and composition and leaves Space available', async ({
+  page,
+}) => {
+  await page.getByTestId('folder-picker').press('Enter');
+  const current = page.getByTestId('accounting');
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'isComposing']) {
+    await current.dispatchEvent('keydown', { key: 'm', [modifier]: true });
+    await expect(current).toBeFocused();
+  }
+  await page.keyboard.press('m');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('folder-picker')).toHaveAccessibleName(
+    'Move to folder, Management'
+  );
+});
+
 test('state overrides preserve all checks without announcing two selected radios', async ({
   page,
 }) => {

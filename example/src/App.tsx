@@ -9,7 +9,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MenuView, type MenuItem, type NativeRef } from 'react-native-menus';
+import {
+  getMenuCapabilities,
+  MenuView,
+  type MenuItem,
+  type MenuSelectEvent,
+  type NativeRef,
+} from 'react-native-menus';
 import AdvancedMenu from './AdvancedMenu';
 import Inbox from './Inbox';
 
@@ -204,30 +210,90 @@ function InteractionExample() {
   );
 }
 
-const folders = Array.from({ length: 60 }, (_, index) => ({
-  identifier: String(index),
-  title: `Folder ${index + 1}`,
+const folders = [
+  'Accounting',
+  'Administration',
+  'Analytics',
+  'Annual Reports',
+  'Applications',
+  'Archives',
+  'Assets',
+  'Audit',
+  'Benefits',
+  'Brand',
+  'Budgets',
+  'Campaigns',
+  'Client Briefs',
+  'Clients',
+  'Community',
+  'Compliance',
+  'Contracts',
+  'Customer Support',
+  'Data',
+  'Design',
+  'Development',
+  'Documentation',
+  'Engineering',
+  'Events',
+  'Expenses',
+  'Feedback',
+  'Finance',
+  'Forecasts',
+  'Hiring',
+  'Human Resources',
+  'Ideas',
+  'Invoices',
+  'Legal',
+  'Logistics',
+  'Management',
+  'Market Research',
+  'Marketing',
+  'Media',
+  'Meeting Notes',
+  'Newsletters',
+  'Onboarding',
+  'Operations',
+  'Partnerships',
+  'Payroll',
+  'Planning',
+  'Press',
+  'Product',
+  'Projects',
+  'Proposals',
+  'Purchasing',
+  'Recruiting',
+  'Research',
+  'Sales',
+  'Social Media',
+  'Strategy',
+  'Templates',
+  'Training',
+  'Travel',
+  'Vendors',
+  'Workshops',
+].map((title, index) => ({
+  identifier: title.toLowerCase().replace(/ /g, '-'),
+  title,
+  disabled: title === 'Market Research',
   subtitle: index % 10 === 0 ? 'Shared with the entire team' : undefined,
 }));
 
 function FolderPicker() {
-  const [folder, setFolder] = useState('0');
+  const [folder, setFolder] = useState<MenuSelectEvent>(folders[0]!);
   return (
     <MenuView
       testID="folder-picker"
-      accessibilityLabel={`Move to folder ${Number(folder) + 1}`}
+      accessibilityLabel={`Move to folder, ${folder.title}`}
       menuItems={folders}
       androidDisplayMode="tooltip"
       androidMenuMaxHeight={320}
       menuAlignment="start"
       themeVariant="dark"
-      selectedIdentifier={folder}
-      onMenuSelect={({ nativeEvent }) => setFolder(nativeEvent.identifier)}
+      selectedIdentifier={folder.identifier}
+      onMenuSelect={({ nativeEvent }) => setFolder(nativeEvent)}
     >
       <View style={styles.button}>
-        <Text style={styles.buttonText}>
-          Move to · Folder {Number(folder) + 1}
-        </Text>
+        <Text style={styles.buttonText}>Move to · {folder.title}</Text>
       </View>
     </MenuView>
   );
@@ -275,6 +341,12 @@ export default function App() {
           Long menus
         </Text>
         <FolderPicker />
+        {getMenuCapabilities().supportsKeyboardTypeahead && (
+          <Text style={styles.status}>
+            Open the menu and type “mar” to focus Marketing. Press Enter to
+            select it.
+          </Text>
+        )}
       </ScrollView>
     </View>
   );

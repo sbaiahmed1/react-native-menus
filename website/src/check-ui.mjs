@@ -89,6 +89,47 @@ try {
         }
       }
       if (route === 'playground/') {
+        await page.getByRole('button', { name: 'Typeahead' }).click();
+        await trigger.press('Enter');
+        await page.keyboard.type('mar');
+        await expect(page.getByTestId('marketing')).toBeFocused();
+        await expect(page.getByTestId('accounting')).toBeChecked();
+        await page.keyboard.press('Escape');
+        await page
+          .getByRole('button', { name: 'Android', exact: true })
+          .click();
+        await page.locator('.stage .trigger').press('ArrowDown');
+        await page.keyboard.type('mar');
+        await expect(
+          page.getByRole('menuitemradio', { name: 'Marketing' })
+        ).toBeFocused();
+        await page.locator('[name=androidDisplayMode]').selectOption('tooltip');
+        await page.locator('.stage .trigger').press('ArrowDown');
+        await page.keyboard.type('mar');
+        await expect(
+          page.getByRole('menuitemradio', { name: 'Marketing' })
+        ).toBeFocused();
+        await page.locator('.itemEdit summary').click();
+        await page.locator('[name=editing]').selectOption('market research');
+        await page.locator('.itemFields [name=disabled]').uncheck();
+        await expect(page.locator('.feedback')).toContainText(
+          'Market Research'
+        );
+        await page.locator('.stage .trigger').press('ArrowDown');
+        await page.keyboard.type('mar');
+        await expect(
+          page.getByRole('menuitemradio', { name: 'Market Research' })
+        ).toBeFocused();
+        await page
+          .getByRole('button', { name: 'Single select', exact: true })
+          .click();
+        await page.locator('[name=androidDisplayMode]').selectOption('tooltip');
+        await page.locator('.stage .trigger').press('ArrowDown');
+        await page.keyboard.press('n');
+        await expect(
+          page.getByRole('menuitemradio', { name: 'Date' })
+        ).toBeFocused();
+        await page.getByRole('button', { name: 'Web', exact: true }).click();
         await page
           .getByRole('button', { name: 'Multi-select', exact: true })
           .click();

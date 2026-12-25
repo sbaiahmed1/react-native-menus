@@ -2,6 +2,7 @@ import React, { useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Text } from 'react-native';
 import { MenuView } from 'react-native-menus';
+export { createTypeahead } from '../../src/typeahead.web';
 
 const triggerStyle = {
   paddingHorizontal: 20,

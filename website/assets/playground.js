@@ -120,6 +120,20 @@
       ['Read', { title: 'Write', state: 'mixed' }, 'Execute'],
     ],
     ['Tap & hold', 'Weekend plans', 'action', [], ['Reply', 'Archive']],
+    [
+      'Typeahead',
+      'Move to',
+      'single',
+      ['accounting'],
+      [
+        'Accounting',
+        'Design',
+        'Management',
+        { title: 'Market Research', disabled: true },
+        'Marketing',
+        'Media',
+      ],
+    ],
   ];
   const symbols = {
     Date: 'calendar',
@@ -153,6 +167,7 @@
     stage = q('.stage'),
     feedback = q('.feedback');
   const showWeb = window.MenuExamples.createPreview(q('#live-menu'));
+  const typeahead = window.MenuExamples.createTypeahead();
   let web = true;
   let reveal = '',
     android = false,
@@ -199,6 +214,7 @@
     sortBy = flat.find((item) => item.role === 'radio')?.identifier;
     props = { ...defaults, keepOpenOnSelect: type === 'multi' };
     if (presetKeys[i] === 'inbox') props.activationMode = 'longPress';
+    if (presetKeys[i] === 'typeahead') props.androidMenuMaxHeight = 320;
     stack = [];
     editing = 0;
     opened = !hasPrimaryPress();
@@ -376,6 +392,31 @@
       presetKeys[index] === 'inbox' && props.activationMode === 'longPress'
     );
   }
+  // Simple tooltips use Android's system popup, which handles its own keys.
+  function hasAndroidTypeahead() {
+    return (
+      android &&
+      (props.androidDisplayMode === 'dialog' ||
+        mode === 'multi' ||
+        props.keepOpenOnSelect ||
+        props.menuAlignment !== 'auto' ||
+        props.menuOffsetX ||
+        props.menuOffsetY ||
+        props.androidMenuWidth ||
+        props.androidMenuMaxHeight ||
+        props.androidMenuCornerRadius != null ||
+        props.androidMenuElevation != null ||
+        tree.some(
+          (n) =>
+            n.children ||
+            n.subtitle ||
+            n.state === 'mixed' ||
+            n.role === 'radio' ||
+            n.role === 'checkbox' ||
+            n.keepOpenOnSelect
+        ))
+    );
+  }
   function readMessage() {
     feedback.textContent = 'onPrimaryPress · Message opened';
   }
@@ -523,6 +564,19 @@
   }
   function render(message) {
     cancelHold();
+    typeahead.reset();
+    const typeaheadPreset = presetKeys[index] === 'typeahead';
+    // The preview lets people rename folders and enable Market Research.
+    const match =
+      typeaheadPreset &&
+      tree.find(
+        (item) =>
+          !item.disabled &&
+          item.title.trimStart().toLowerCase().startsWith('mar')
+      );
+    const navigationHint = match
+      ? 'Type “mar” to focus ' + match.title
+      : 'Use the arrow keys to navigate';
     const dialog = android && props.androidDisplayMode === 'dialog';
     stage.classList.toggle('android', android);
     stage.classList.toggle('dialog', dialog);
@@ -559,10 +613,10 @@
             ? chosen
             : undefined,
         onMenuOpen: () => {
-          feedback.textContent = 'Use the arrow keys to navigate';
+          feedback.textContent = navigationHint;
         },
         onMenuClose: () => {
-          if (feedback.textContent.startsWith('Use the arrow'))
+          if (feedback.textContent === navigationHint)
             feedback.textContent = hint;
         },
         onMenuSelect: ({ nativeEvent: { identifier } }) => {
@@ -664,6 +718,7 @@
       }
       const b = document.createElement('button');
       b.disabled = !!n.disabled;
+      b.dataset.menuTitle = n.title;
       b.tabIndex = -1;
       b.classList.toggle('sep', !!n.separatorBefore);
       b.classList.toggle('danger', !!n.destructive);
@@ -747,7 +802,9 @@
       ? 'Trigger disabled'
       : message ||
         (opened
-          ? 'Choose an item'
+          ? typeaheadPreset && hasAndroidTypeahead()
+            ? navigationHint
+            : 'Choose an item'
           : hasPrimaryPress()
             ? 'Tap to read · Hold for actions'
             : props.activationMode === 'longPress'
@@ -824,6 +881,10 @@
     const buttons = all('.pop button:enabled');
     const active = buttons.indexOf(e.target);
     if (active < 0) return;
+    if (hasAndroidTypeahead() && typeahead.handle(e, buttons, active)) {
+      e.preventDefault();
+      return;
+    }
     const next = {
       ArrowDown: (active + 1) % buttons.length,
       ArrowUp: (active + buttons.length - 1) % buttons.length,
@@ -902,6 +963,7 @@
     'inline',
     'mixed',
     'inbox',
+    'typeahead',
   ];
   const params = new URLSearchParams(window.location.search);
   android = params.get('platform') === 'android';
