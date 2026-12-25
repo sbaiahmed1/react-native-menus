@@ -40,7 +40,7 @@ export default function Inbox() {
         <MenuView
           key={message.id}
           testID={`message-${message.id}`}
-          accessibilityLabel={`${message.sender}, ${message.subject}`}
+          accessibilityLabel={`Read message from ${message.sender}, ${message.subject}`}
           activationMode="longPress"
           androidDisplayMode={message.display}
           menuItems={actions}

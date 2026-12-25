@@ -157,8 +157,7 @@
     caption,
     stack,
     editing,
-    opened,
-    timer;
+    opened;
   const defaults = {
     hapticFeedback: 'none',
     hapticOnOpen: false,
@@ -695,11 +694,15 @@
     opened = !opened;
     render();
   }
+  let pointer = null;
   let suppressClick = false;
+  function finishHold() {
+    clearTimeout(pointer.timer);
+    pointer = null;
+  }
   function cancelHold() {
-    if (timer === undefined) return;
-    clearTimeout(timer);
-    timer = undefined;
+    if (!pointer) return;
+    finishHold();
     suppressClick = true;
   }
   trigger.onclick = (e) => {
@@ -732,18 +735,27 @@
   };
   trigger.onpointerdown = (e) => {
     cancelHold();
+    if (!e.isPrimary || e.button !== 0) return;
     suppressClick = false;
-    if (
-      props.activationMode === 'longPress' &&
-      e.button === 0 &&
-      !props.disabled
-    ) {
-      timer = setTimeout(toggle, 500);
+    if (props.activationMode === 'longPress' && !props.disabled) {
+      pointer = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        timer: setTimeout(toggle, 500),
+      };
     }
   };
-  trigger.onpointerup = () => {
-    clearTimeout(timer);
-    timer = undefined;
+  trigger.onpointermove = (e) => {
+    if (
+      pointer?.id === e.pointerId &&
+      Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 10
+    ) {
+      cancelHold();
+    }
+  };
+  trigger.onpointerup = (e) => {
+    if (pointer?.id === e.pointerId) finishHold();
   };
   for (const type of ['blur', 'pointerleave', 'pointercancel'])
     trigger.addEventListener(type, cancelHold);

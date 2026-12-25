@@ -53,6 +53,7 @@ test('context activation, disabled items and outside dismissal', async ({
   page,
 }) => {
   const trigger = page.getByRole('button', { name: 'Hold for actions' });
+  await expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
   await trigger.click();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await trigger.click({ button: 'right' });
@@ -63,6 +64,8 @@ test('context activation, disabled items and outside dismissal', async ({
   await expect(page.getByTestId('menu-status')).toContainText(
     'Opened 1 · Closed 1 · Selected None'
   );
+  await trigger.press('Shift+F10');
+  await expect(page.getByTestId('reply')).toBeFocused();
 });
 
 test.describe('touch', () => {
@@ -132,6 +135,10 @@ test('keyboard and assistive activation keep both actions reachable', async ({
   page,
 }) => {
   const row = page.getByTestId('message-photos');
+  await expect(row).toHaveAccessibleName(
+    'Read message from Sam Rivera, Photos from Lisbon'
+  );
+  await expect(row).toHaveAttribute('aria-keyshortcuts', 'Shift+F10');
   await expect(row).toHaveAccessibleDescription(/Shift\+F10/);
   await row.press('Enter');
   await row.press('Space');
@@ -169,15 +176,47 @@ test('dismissing before release consumes only the click from that hold', async (
   await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 0');
 });
 
+test('scrolling elsewhere preserves taps and holds', async ({ page }) => {
+  const row = page.getByTestId('message-trip');
+  const other = page.getByTestId('message-photos');
+  const counts = page.getByTestId('message-counts');
+  await row.hover();
+  await page.clock.install();
+  await page.mouse.down();
+  await other.dispatchEvent('scroll', { bubbles: false });
+  await page.mouse.up();
+  await expect(counts).toHaveText('Reads 1 · Menus 0 · Actions 0');
+
+  await page.mouse.down();
+  await other.dispatchEvent('scroll', { bubbles: false });
+  await page.clock.fastForward(650);
+  await expect(page.getByTestId('reply')).toBeFocused();
+  await page.mouse.up();
+  await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 0');
+});
+
 test('cancelling a pending hold also cancels its click', async ({ page }) => {
   const row = page.getByTestId('message-trip');
   await row.scrollIntoViewIfNeeded();
   const box = (await row.boundingBox())!;
   await page.clock.install();
-  for (const kind of ['drag', 'scroll', 'pointercancel', 'Escape', 'Tab']) {
+  for (const kind of [
+    'drag',
+    'scroll',
+    'document',
+    'pointercancel',
+    'Escape',
+    'Tab',
+  ]) {
     await page.mouse.move(box.x + 20, box.y + 20);
     await page.mouse.down();
     if (kind === 'drag') await page.mouse.move(box.x + 50, box.y + 20);
+    else if (kind === 'scroll')
+      await row.evaluate((node) =>
+        node.parentElement!.dispatchEvent(new Event('scroll'))
+      );
+    else if (kind === 'document')
+      await page.evaluate(() => document.dispatchEvent(new Event('scroll')));
     else if (kind === 'Escape' || kind === 'Tab')
       await page.keyboard.press(kind);
     else await row.dispatchEvent(kind);
