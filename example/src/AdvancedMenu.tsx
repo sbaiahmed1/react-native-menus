@@ -159,7 +159,7 @@ export default function AdvancedMenu() {
         accessibilityLabel={`Filter messages, ${selected.length} selected, sorted by ${sort}`}
         menuAlignment={alignment}
         menuOffsetY={4}
-        androidMenuWidth={310}
+        androidMenuWidth={tooltip ? 310 : undefined}
         androidMenuMaxHeight={460}
         androidMenuCornerRadius={16}
         androidMenuElevation={10}
