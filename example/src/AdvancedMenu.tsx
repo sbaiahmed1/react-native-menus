@@ -71,6 +71,7 @@ const filters: readonly MenuItem[] = [
       {
         identifier: 'priority',
         title: 'Priority',
+        accessibilityHint: 'Select one or both priority filters',
         displayInline: true,
         separatorBefore: true,
         children: [

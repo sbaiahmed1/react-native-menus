@@ -912,7 +912,10 @@ class MenuView(context: Context) : FrameLayout(context) {
                     setPaddingRelative(0, dp(12), 0, dp(4))
                     isFocusable = false
                     if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-                    contentDescription = item.accessibilityLabel?.takeIf { it.isNotEmpty() }
+                    // A heading has no click action to carry its hint.
+                    val label = item.accessibilityLabel?.takeIf { it.isNotBlank() }
+                    val hint = item.accessibilityHint?.takeIf { it.isNotBlank() }
+                    contentDescription = if (hint == null) label else "${label ?: item.title}, $hint"
                     accessibilityDelegate = object : View.AccessibilityDelegate() {
                         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                             super.onInitializeAccessibilityNodeInfo(host, info)

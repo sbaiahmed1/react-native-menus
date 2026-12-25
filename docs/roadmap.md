@@ -22,7 +22,9 @@ Use the [browser suite](../e2e/menu.web.ts) and the [example app](../example/REA
 
 ## Inline sections across platforms
 
-[Inbox filters](../example/src/AdvancedMenu.tsx) uses [`displayInline`](../README.md#inline-sections) to show Priority, Urgent and Low directly inside Labels on all three platforms. Check that the keyboard moves from Personal to Urgent, skipping disabled Shared and the heading. In the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inline), turn off Inline section to restore the default submenu or enable Inline on iOS for the original iOS-only behavior.
+[Inbox filters](../example/src/AdvancedMenu.tsx) uses [`displayInline`](../README.md#inline-sections) to show Priority, Urgent and Low directly inside Labels on all three platforms. Check that the keyboard moves from Personal to Urgent, skipping disabled Shared and the heading.
+
+In the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=inline), select the **iOS** preview and edit **Theme**. Turn off **Inline section** to restore the default submenu. Then enable **Inline on iOS**. Theme should appear inline on iOS and open as a submenu on Android and web.
 
 ## Proposed features
 

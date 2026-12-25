@@ -14,6 +14,9 @@ test('controlled selection, refs and focus restoration', async ({ page }) => {
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByTestId('dark')).toBeChecked();
   await expect(page.getByTestId('dark')).toHaveRole('menuitemradio');
+  // Inferred radio semantics keep the original checkmark-only presentation.
+  await expect(page.getByTestId('dark').locator('svg path')).toHaveCount(1);
+  await expect(page.getByTestId('light').locator('svg')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await trigger.click();
@@ -65,6 +68,8 @@ test('one menu keeps checkboxes, radio choices and actions independent', async (
   await expect(date).toBeFocused();
   await expect(date).toBeChecked();
   await expect(name).not.toBeChecked();
+  await expect(date.locator('svg circle')).toHaveCount(2);
+  await expect(name.locator('svg circle')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await expect(name).toBeChecked();
@@ -102,6 +107,9 @@ test('inline sections skip headings and disabled rows without adding a menu leve
   await expect(page.getByTestId('work')).toBeFocused();
   const priority = page.getByRole('group', { name: 'Priority' });
   await expect(priority).toBeVisible();
+  await expect(priority).toHaveAccessibleDescription(
+    'Select one or both priority filters'
+  );
   await expect(priority).not.toHaveAttribute('aria-checked');
   await expect(priority.getByText('Priority')).toBeVisible();
   await expect(page.getByRole('menu')).toHaveCount(2);

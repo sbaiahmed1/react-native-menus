@@ -135,6 +135,7 @@ function position(
 interface PanelRow {
   item: MenuItem;
   role: NonNullable<MenuItem['role']>;
+  indicatorRole: MenuItem['role'];
   checked: boolean;
   mixed: boolean;
   section?: PanelRow[];
@@ -162,7 +163,9 @@ function panelContent(
       resolved.filter((row) => row.checked && row.role !== 'checkbox').length <
         2;
     return level.map((item, index) => {
-      const { checked, mixed } = resolved[index]!;
+      // Infer the accessible role separately. Items without an explicit role
+      // keep their original checkmark, and submenu parents have no indicator.
+      const { checked, mixed, role: indicatorRole } = resolved[index]!;
       let role: PanelRow['role'] = 'action';
       let section: PanelRow[] | undefined;
       if (item.children?.length) {
@@ -174,12 +177,12 @@ function panelContent(
         if (!section && (controlled || item.state !== undefined))
           reserveIndicator = true;
       } else {
-        if (item.role) role = item.role;
+        if (indicatorRole) role = indicatorRole;
         else if (inferRadio && !mixed) role = 'radio';
         else if (controlled || item.state !== undefined) role = 'checkbox';
         if (role !== 'action') reserveIndicator = true;
       }
-      return { item, role, checked, mixed, section };
+      return { item, role, indicatorRole, checked, mixed, section };
     });
   }
   const content = rows(items);
@@ -549,7 +552,7 @@ export function MenuPanel(props: PanelProps) {
               >
                 {reserveIndicator && (
                   <Indicator
-                    role={submenu ? undefined : item.role}
+                    role={entry.indicatorRole}
                     checked={checked}
                     mixed={mixed}
                     dark={dark}
