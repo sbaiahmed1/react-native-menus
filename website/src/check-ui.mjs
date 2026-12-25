@@ -99,10 +99,14 @@ try {
         await page.keyboard.press('Escape');
         await page.locator('[name=searchable]').check();
         await expect(page.locator('.sample')).toContainText('searchable');
+        // The default preview theme follows the site, even on a light OS.
+        await page.locator('#theme').click();
         await trigger.click();
         await page.getByRole('menuitem', { name: 'Search' }).click();
         const search = page.getByRole('dialog', { name: 'Search' });
-        await search.getByRole('textbox').fill('ket');
+        const query = search.getByRole('textbox');
+        await expect(query).toHaveCSS('color', 'rgb(245, 246, 250)');
+        await query.fill('ket');
         await expect(search.getByTestId('market research')).toBeDisabled();
         await search.getByTestId('marketing').click();
         await expect(trigger).toContainText('Move to marketing');
@@ -116,7 +120,8 @@ try {
           await page
             .getByRole('menuitem', { name: 'Search', exact: true })
             .click();
-          await search.getByRole('textbox').fill('ket');
+          await expect(query).toHaveCSS('color', 'rgb(245, 246, 250)');
+          await query.fill('ket');
           await expect(search.getByTestId('market research')).toBeDisabled();
           await expect(search.getByTestId('marketing')).toBeChecked();
           await search.getByTestId('marketing').click();
@@ -126,6 +131,7 @@ try {
           await expect(page.locator('.sample')).not.toContainText('searchable');
           await toggle.check();
         }
+        await page.locator('#theme').click();
         await page.locator('.stage .trigger').press('ArrowDown');
         await page.keyboard.type('mar');
         await expect(
