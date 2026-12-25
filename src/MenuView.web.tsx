@@ -135,7 +135,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
           aria-label={props.accessibilityLabel}
           aria-describedby={hint ? id + '-hint' : undefined}
           aria-haspopup="menu"
-          aria-keyshortcuts={primary ? 'Shift+F10' : undefined}
+          aria-keyshortcuts={hold ? 'Shift+F10' : undefined}
           aria-controls={anchor ? id : undefined}
           aria-expanded={!!anchor}
           aria-disabled={!!inactive}
@@ -181,6 +181,11 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
             if (!event.isPrimary || event.button !== 0) return;
             suppressClick.current = false;
             if (!hold || inactive) return;
+            function cancelOnScroll({ target }: Event) {
+              if (target instanceof Node && target.contains(trigger.current)) {
+                cancelHold();
+              }
+            }
             const timer = window.setTimeout(() => open(), 500);
             pointer.current = {
               id: event.pointerId,
@@ -190,11 +195,11 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
                 window.clearTimeout(timer);
                 pointer.current = null;
                 window.removeEventListener('blur', cancelHold);
-                document.removeEventListener('scroll', cancelHold, true);
+                document.removeEventListener('scroll', cancelOnScroll, true);
               },
             };
             window.addEventListener('blur', cancelHold);
-            document.addEventListener('scroll', cancelHold, true);
+            document.addEventListener('scroll', cancelOnScroll, true);
           }}
           onPointerMove={(event) => {
             const start = pointer.current;

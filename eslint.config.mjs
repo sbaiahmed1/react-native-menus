@@ -24,6 +24,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['**/*.mjs'],
+    languageOptions: { ecmaVersion: 'latest' },
+  },
+  {
     files: ['src/*.web.tsx'],
     rules: { 'react-native/no-inline-styles': 'off' },
   },

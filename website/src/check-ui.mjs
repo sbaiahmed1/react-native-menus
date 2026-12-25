@@ -109,6 +109,16 @@ try {
         for (const name of ['iOS', 'Android']) {
           await page.getByRole('button', { name, exact: true }).click();
           const simulated = page.locator('.stage .trigger');
+          await simulated.hover();
+          const box = await simulated.boundingBox();
+          assert.ok(box);
+          await page.mouse.down();
+          await page.mouse.move(
+            box.x + box.width / 2 + 20,
+            box.y + box.height / 2
+          );
+          await page.mouse.up();
+          await expect(page.locator('.feedback')).toContainText('Tap to read');
           await simulated.click();
           await expect(page.locator('.feedback')).toContainText(
             'Message opened'
