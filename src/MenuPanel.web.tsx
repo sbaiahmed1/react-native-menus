@@ -163,15 +163,28 @@ export function MenuPanel(props: PanelProps) {
     () => resolveLevel(items),
     [items, resolveLevel]
   );
+  const controlled =
+    options.selectedIdentifier !== undefined ||
+    options.selectedIdentifiers !== undefined;
+  // State overrides can check several legacy rows even in a single-select
+  // menu. Preserve those checks without announcing multiple selected radios.
+  const inferRadio =
+    options.selectedIdentifier !== undefined &&
+    options.selectedIdentifiers === undefined &&
+    resolved.filter((row) => row.checked && row.role !== 'checkbox').length <=
+      1;
   const roles = items.map((item) => {
     if (item.children?.length) return 'action';
     if (item.role) return item.role;
-    if (options.selectedIdentifiers !== undefined || item.state === 'mixed')
-      return 'checkbox';
-    if (options.selectedIdentifier !== undefined) return 'radio';
-    return item.state !== undefined ? 'checkbox' : 'action';
+    if (inferRadio && item.state !== 'mixed') return 'radio';
+    return controlled || item.state !== undefined ? 'checkbox' : 'action';
   });
-  const reserveIndicator = roles.some((role) => role !== 'action');
+  // Keep the original label alignment on levels containing only submenus.
+  const reserveIndicator = items.some(
+    (item, index) =>
+      roles[index] !== 'action' ||
+      (item.children?.length && (controlled || item.state !== undefined))
+  );
 
   function cancelHover() {
     window.clearTimeout(hoverTimer.current);
@@ -333,7 +346,10 @@ export function MenuPanel(props: PanelProps) {
         }}
       >
         {title && (
-          <div style={{ padding: '6px 12px', opacity: 0.72, fontWeight: 600 }}>
+          <div
+            aria-hidden
+            style={{ padding: '6px 12px', opacity: 0.72, fontWeight: 600 }}
+          >
             {title}
           </div>
         )}

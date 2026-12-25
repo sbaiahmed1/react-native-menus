@@ -148,8 +148,36 @@ try {
           await expect(done).toBeFocused();
           await page.keyboard.press('Enter');
           await expect(pop).toBeHidden();
-          await expect(page.locator('.stage .trigger')).toBeFocused();
+          const simulated = page.locator('.stage .trigger');
+          await expect(simulated).toBeFocused();
+          if (mobile) await simulated.tap();
+          else await simulated.click();
+          await expect(
+            pop.getByRole('menuitemcheckbox', { name: 'Pinned' })
+          ).toBeFocused();
+          await page.keyboard.press('Tab');
+          await expect(pop).toBeHidden();
+          await expect(
+            page.getByRole('button', { name: 'Copy code' })
+          ).toBeFocused();
         }
+        await page.getByRole('button', { name: 'Inline groups' }).click();
+        await page.getByRole('button', { name: 'iOS', exact: true }).click();
+        await page.locator('.fields [name=title]').fill('Display settings');
+        const settings = page.getByRole('menu', { name: 'Display settings' });
+        const theme = settings.getByRole('group', { name: 'Theme' });
+        await expect(
+          theme.getByRole('menuitemradio', { name: 'Light' })
+        ).toBeChecked();
+        await expect(settings.locator('.group[aria-hidden=true]')).toHaveCount(
+          2
+        );
+        await page.locator('.itemEdit summary').click();
+        await page.locator('[name=editing]').selectOption('dark');
+        await page.locator('[name=state]').selectOption('on');
+        await expect(
+          theme.getByRole('menuitemcheckbox', { checked: true })
+        ).toHaveCount(2);
         await page.getByRole('button', { name: 'Web', exact: true }).click();
         await page.getByRole('button', { name: 'Tap & hold' }).click();
         await expect(page.locator('.sample')).toContainText('onPrimaryPress');
@@ -186,6 +214,9 @@ try {
             'Message opened'
           );
           await simulated.click({ delay: 650 });
+          await expect(
+            page.getByRole('menuitem', { name: 'Reply' })
+          ).toBeFocused();
           await page.locator('.pop').getByText('Archive').click();
           await expect(page.locator('.feedback')).toContainText(
             'onMenuSelect · archive'

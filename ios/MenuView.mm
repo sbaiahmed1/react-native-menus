@@ -423,6 +423,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         if (color) image = [image imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
 
         UIMenuElement *element;
+        NSString *roleHint = nil;
         if (!levels[index + 1].empty() && !item.disabled) {
             NSArray *children = [self elementsAt:index + 1 levels:levels props:props submenus:submenus];
             UIMenu *submenu = [UIMenu menuWithTitle:title image:image identifier:identifier
@@ -443,9 +444,9 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
             // UIKit draws both kinds of choices with native checkmarks. A
             // menu-wide singleSelection option would also clear checkboxes.
             if (item.role == "radio") {
-                action.accessibilityHint = NSLocalizedString(@"Select one option", @"Radio menu item");
+                roleHint = NSLocalizedString(@"Select one option", @"Radio menu item");
             } else if (item.role == "checkbox") {
-                action.accessibilityHint = NSLocalizedString(@"Toggle this option", @"Checkbox menu item");
+                roleHint = NSLocalizedString(@"Toggle this option", @"Checkbox menu item");
             }
             action.state = item.mixed ? UIMenuElementStateMixed :
                 (item.checked ? UIMenuElementStateOn : UIMenuElementStateOff);
@@ -462,7 +463,12 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         }
         element.accessibilityIdentifier = item.testID.empty() ? identifier : @(item.testID.c_str());
         if (!item.accessibilityLabel.empty()) element.accessibilityLabel = @(item.accessibilityLabel.c_str());
-        if (!item.accessibilityHint.empty()) element.accessibilityHint = @(item.accessibilityHint.c_str());
+        if (!item.accessibilityHint.empty()) {
+            NSString *hint = @(item.accessibilityHint.c_str());
+            element.accessibilityHint = roleHint ? [NSString stringWithFormat:@"%@. %@", roleHint, hint] : hint;
+        } else if (roleHint) {
+            element.accessibilityHint = roleHint;
+        }
         [actions addObject:element];
     }
 
