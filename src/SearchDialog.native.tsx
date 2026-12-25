@@ -14,6 +14,12 @@ export function SearchDialog({
   return (
     <Modal
       transparent
+      supportedOrientations={[
+        'portrait',
+        'portrait-upside-down',
+        'landscape-left',
+        'landscape-right',
+      ]}
       onRequestClose={onDismiss}
       onShow={() => {
         // Android clears FLAG_NOT_FOCUSABLE after onShow. Let the input

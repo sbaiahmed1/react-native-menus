@@ -282,7 +282,7 @@ Typeahead works automatically on web and with a hardware keyboard in Android dia
 
 ## Touch search
 
-For long menus, set `searchable` to add **Search** as the first action on iOS, Android and web. Tap it to open a focused search field. In the [folder picker](example/src/App.tsx), enter **notes** to find **Meeting Notes** anywhere in the list. You can also enable **Searchable** in the [Web playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=typeahead) and try **ket**.
+For long menus, set `searchable` to add **Search** as the first action on iOS, Android and web. Tap it to open a focused search field. In the [folder picker](example/src/App.tsx), enter **notes** to find **Meeting Notes** anywhere in the list. In the [playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=typeahead), enable **Searchable** in any platform preview and try **ket**.
 
 ```tsx
 <MenuView
@@ -298,6 +298,7 @@ For long menus, set `searchable` to add **Search** as the first action on iOS, A
 Pass `true` for the default labels or supply a `MenuSearchOptions` object. The defaults are `label` (“Search”), `clearLabel` (“Clear search”), `cancelLabel` (“Cancel”) and `emptyText` (“No results”). The label also names the input.
 
 - Search matches any part of a leaf's title, ignoring case and surrounding query spaces. Nested results show their parent path. Disabled items stay disabled and disabled groups hide their children.
+- On web, use Tab to focus a result. Arrow keys move between enabled radio choices in the same group. Press Space or Enter to select the focused choice.
 - Selecting a result sends the original identifier and title. Controlled checkmarks and `keepOpenOnSelect` still apply. Opening search sends no selection event. The menu and search share one `onMenuOpen` / `onMenuClose` cycle.
 - Cancel, tap outside or call `ref.current?.close()` to dismiss. Reopening starts with an empty query. The results panel uses `themeVariant` and text labels. Native menu icons, sizing and haptics apply to the original menu.
 

@@ -1,37 +1,39 @@
 import { expect, test } from '@playwright/test';
 
-test('search filters on touch, clears and selects without losing the previous choice', async ({
-  browser,
-}) => {
-  const page = await browser.newPage({
+test.describe('touch', () => {
+  test.use({
     viewport: { width: 375, height: 640 },
     hasTouch: true,
     isMobile: true,
   });
-  await page.goto('/');
-  const trigger = page.getByTestId('folder-picker');
-  await trigger.tap();
-  await page.getByRole('menuitem', { name: 'Search folders' }).tap();
-  const dialog = page.getByRole('dialog', { name: 'Search folders' });
-  const input = dialog.getByRole('textbox');
-  await expect(input).toBeFocused();
-  await expect(dialog.getByTestId('accounting')).toBeChecked();
-  await input.fill('  MaRkET ');
-  await expect(dialog.getByTestId('accounting')).toHaveCount(0);
-  await expect(dialog.getByTestId('market-research')).toBeDisabled();
-  await expect(dialog.getByTestId('marketing')).toBeEnabled();
-  await input.fill('missing');
-  await expect(dialog.getByText('No folders found')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Clear search' }).tap();
-  await expect(input).toBeFocused();
-  await expect(input).toHaveValue('');
-  await expect(dialog.getByTestId('accounting')).toBeVisible();
-  await input.fill('notes');
-  await dialog.getByTestId('meeting-notes').tap();
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toHaveAccessibleName('Move to folder, Meeting Notes');
-  await expect(trigger).toBeFocused();
-  await page.close();
+
+  test('search filters on touch, clears and selects without losing the previous choice', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const trigger = page.getByTestId('folder-picker');
+    await trigger.tap();
+    await page.getByRole('menuitem', { name: 'Search folders' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Search folders' });
+    const input = dialog.getByRole('textbox');
+    await expect(input).toBeFocused();
+    await expect(dialog.getByTestId('accounting')).toBeChecked();
+    await input.fill('  MaRkET ');
+    await expect(dialog.getByTestId('accounting')).toHaveCount(0);
+    await expect(dialog.getByTestId('market-research')).toBeDisabled();
+    await expect(dialog.getByTestId('marketing')).toBeEnabled();
+    await input.fill('missing');
+    await expect(dialog.getByText('No folders found')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Clear search' }).tap();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('');
+    await expect(dialog.getByTestId('accounting')).toBeVisible();
+    await input.fill('notes');
+    await dialog.getByTestId('meeting-notes').tap();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toHaveAccessibleName('Move to folder, Meeting Notes');
+    await expect(trigger).toBeFocused();
+  });
 });
 
 test('search dismisses without a selection and reopens with a fresh query', async ({
@@ -76,12 +78,14 @@ test('search keeps nested choices, callbacks, dismissal overrides and refs intac
   await input.fill('done');
   await dialog.getByTestId('finish').click();
   await expect(events).toHaveText('open notes finish close');
+  await expect(page.getByTestId('closed-selection')).toHaveText('finish');
   await trigger.click();
   await page.getByRole('menuitem', { name: 'Search', exact: true }).click();
   await expect(dialog).toBeVisible();
   await page.getByText('Close search', { exact: true }).dispatchEvent('click');
   await expect(dialog).toHaveCount(0);
   await expect(events).toHaveText('open notes finish close open close');
+  await expect(page.getByTestId('closed-selection')).toHaveText('finish');
 });
 
 test('turning search off dismisses it once and restores the ordinary menu', async ({
@@ -98,9 +102,62 @@ test('turning search off dismisses it once and restores the ordinary menu', asyn
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(events).toHaveText('open close');
   await expect(trigger).toBeFocused();
-  await trigger.click();
+  await page.getByText('Open search menu').click();
+  await expect(page.getByRole('menu')).toBeVisible();
   await expect(search).toHaveCount(0);
   await expect(page.getByTestId('menu-search')).toHaveAccessibleName('Recent');
   await page.getByTestId('finish').click();
   await expect(events).toHaveText('open close open finish close');
+});
+
+test('a retained handle closes search with the current selection and survives toggles', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  const open = page.getByText('Open search menu');
+  const close = page.getByText('Close search', { exact: true });
+  await open.click();
+  await page.getByRole('menuitem', { name: 'Search', exact: true }).click();
+  await page.getByTestId('notes').click();
+  await close.dispatchEvent('click');
+  await expect(page.getByTestId('closed-selection')).toHaveText('notes');
+  await page.getByText('Toggle search').click();
+  await open.click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await close.dispatchEvent('click');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByTestId('search-events')).toHaveText(
+    'open notes close open close'
+  );
+});
+
+test('arrow keys navigate visible radio siblings without crossing groups or selecting', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  await page.getByText('Open search menu').click();
+  await page.getByRole('menuitem', { name: 'Search', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const input = dialog.getByRole('textbox');
+  await input.fill('sort');
+  await input.press('ArrowLeft');
+  await expect(input).toBeFocused();
+  const date = dialog.getByTestId('sort-date');
+  const name = dialog.getByTestId('sort-name');
+  await date.press('ArrowDown');
+  await expect(name).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(date).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(name).toBeFocused();
+  await dialog.getByTestId('sort-asc').press('ArrowLeft');
+  await expect(dialog.getByTestId('sort-desc')).toBeFocused();
+  await expect(page.getByTestId('search-events')).toHaveText('open');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByTestId('sort-desc')).toBeChecked();
+  await name.press('Space');
+  await expect(name).toBeChecked();
+  await expect(page.getByTestId('search-events')).toHaveText(
+    'open sort-desc sort-name'
+  );
 });
