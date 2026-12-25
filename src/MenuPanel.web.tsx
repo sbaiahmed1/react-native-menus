@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { MenuItem, MenuViewProps } from './index';
-import type { createLevelResolver } from './menuItems';
+import type { createAccessibleLevelResolver } from './menuItems';
 import { createTypeahead } from './typeahead.web';
 
 interface PanelProps {
@@ -9,7 +9,7 @@ interface PanelProps {
   anchor: HTMLElement;
   items: readonly MenuItem[];
   options: MenuViewProps;
-  resolveLevel: ReturnType<typeof createLevelResolver>;
+  resolveLevel: ReturnType<typeof createAccessibleLevelResolver>;
   label: string;
   title?: string;
   dark: boolean;
@@ -157,17 +157,8 @@ function panelContent(
 
   function rows(level: readonly MenuItem[]): PanelRow[] {
     const resolved = resolveLevel(level);
-    // Explicit overrides may check several rows in a single-select menu.
-    const inferRadio =
-      options.selectedIdentifier !== undefined &&
-      options.selectedIdentifiers === undefined &&
-      resolved.filter((row) => row.checked && row.role !== 'checkbox').length <
-        2;
     return level.map((item, index) => {
-      // Infer the accessible role separately. Items without an explicit role
-      // keep their original checkmark, and submenu parents have no indicator.
-      const { checked, mixed, role: indicatorRole } = resolved[index]!;
-      let role: PanelRow['role'] = 'action';
+      const { checked, mixed, role, indicatorRole } = resolved[index]!;
       let section: PanelRow[] | undefined;
       if (item.children?.length) {
         if (!item.disabled) {
@@ -177,12 +168,7 @@ function panelContent(
         // Keep the original label alignment on submenu-only levels.
         if (!section && (controlled || item.state !== undefined))
           reserveIndicator = true;
-      } else {
-        if (indicatorRole) role = indicatorRole;
-        else if (inferRadio && !mixed) role = 'radio';
-        else if (controlled || item.state !== undefined) role = 'checkbox';
-        if (role !== 'action') reserveIndicator = true;
-      }
+      } else if (role !== 'action') reserveIndicator = true;
       return { item, role, indicatorRole, checked, mixed, section };
     });
   }

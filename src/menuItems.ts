@@ -64,6 +64,46 @@ export function createLevelResolver(
   };
 }
 
+export interface SelectionOptions {
+  selectedIdentifier?: string;
+  selectedIdentifiers?: readonly string[];
+  keepOpenOnSelect?: boolean;
+}
+
+// Search and web announce the same roles. Preserve the explicit role separately
+// so the web menu can still draw the original indicator for legacy items.
+export function createAccessibleLevelResolver({
+  selectedIdentifier,
+  selectedIdentifiers,
+  keepOpenOnSelect,
+}: SelectionOptions) {
+  const resolve = createLevelResolver(
+    selectedIdentifiers,
+    keepOpenOnSelect,
+    selectedIdentifier
+  );
+  const single =
+    selectedIdentifier !== undefined && selectedIdentifiers === undefined;
+  const controlled = single || selectedIdentifiers !== undefined;
+  return (items: readonly MenuItem[]) => {
+    const rows = resolve(items);
+    // Explicit overrides may check several rows in a single-select menu.
+    const inferRadio =
+      single &&
+      rows.filter((row) => row.checked && row.role !== 'checkbox').length < 2;
+    return rows.map((row, index) => {
+      const item = items[index]!;
+      let role: NonNullable<MenuItem['role']> = 'action';
+      if (!item.children?.length) {
+        if (row.role) role = row.role;
+        else if (inferRadio && !row.mixed) role = 'radio';
+        else if (controlled || item.state !== undefined) role = 'checkbox';
+      }
+      return { ...row, indicatorRole: row.role, role };
+    });
+  };
+}
+
 // Fabric cannot represent recursive structs. A parent references an earlier
 // entry, so native code can reconstruct the tree in one pass without parsing JSON.
 export function flattenMenuItems(

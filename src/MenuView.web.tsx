@@ -9,8 +9,10 @@ import React, {
 import { createPortal } from 'react-dom';
 import { View, useColorScheme } from 'react-native';
 import type { MenuViewProps, NativeRef } from './index';
-import { createLevelResolver } from './menuItems';
+import { createAccessibleLevelResolver } from './menuItems';
 import { MenuPanel } from './MenuPanel.web';
+import { withMenuSearch } from './withMenuSearch';
+import { SearchDialog } from './SearchDialog.web';
 
 const useBrowserLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -23,18 +25,10 @@ const Trigger = View as unknown as React.ComponentType<
     }
 >;
 
-export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
+const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
   (props, ref) => {
-    const {
-      children,
-      menuItems,
-      disabled,
-      activationMode,
-      themeVariant,
-      selectedIdentifiers,
-      selectedIdentifier,
-      keepOpenOnSelect,
-    } = props;
+    const { children, menuItems, disabled, activationMode, themeVariant } =
+      props;
     const trigger = useRef<HTMLDivElement>(null);
     const popup = useRef<HTMLDivElement>(null);
     const pointer = useRef<{
@@ -261,11 +255,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
                 rtl={!!rtl}
                 fromEnd={last.current}
                 close={close}
-                resolveLevel={createLevelResolver(
-                  selectedIdentifiers,
-                  keepOpenOnSelect,
-                  selectedIdentifier
-                )}
+                resolveLevel={createAccessibleLevelResolver(props)}
               />
             </div>,
             anchor.closest('dialog[open]') ?? document.body
@@ -274,4 +264,4 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
     );
   }
 );
-MenuView.displayName = 'MenuView';
+export const MenuView = withMenuSearch(PlatformMenuView, SearchDialog);

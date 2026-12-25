@@ -32,8 +32,8 @@ Open the [60-folder picker](../example/src/App.tsx) on web or Android. Type **ma
 
 In [Inbox filters](../example/src/AdvancedMenu.tsx), type **l** to focus Labels, then open it. Type **u** to focus Urgent inside the inline Priority section. Go back and type **u** again to focus Unread. See [keyboard typeahead](../README.md#keyboard-typeahead) for supported presentations.
 
-## Proposed features
+## Touch search
 
-### Touch search
+Use [touch search](../README.md#touch-search) when people know part of an item's name but would have to scroll to find it. Short menus can leave it off to save a row.
 
-Evaluate whether a search field would help people find items in long menus without a hardware keyboard.
+In the [60-folder picker](../example/src/App.tsx), tap **Search folders**, enter **notes** and select Meeting Notes. Try **market** to check that Market Research stays disabled. Cancel and reopen to verify the query resets and the selected folder persists. The [browser tests](../e2e/search.web.ts) also cover nested results and menus that stay open after selection.

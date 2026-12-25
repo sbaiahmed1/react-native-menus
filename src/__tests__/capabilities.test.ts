@@ -16,6 +16,7 @@ describe('menu capabilities', () => {
       supportsKeepOpenOnSelect: keep,
       supportsElementSize: keep,
       supportsKeyboardTypeahead: false,
+      supportsSearch: true,
       supportsInlineSections: true,
     });
   });
@@ -29,6 +30,7 @@ describe('menu capabilities', () => {
       supportsCustomIcons: true,
       supportsInlineSections: true,
       supportsKeyboardTypeahead: true,
+      supportsSearch: true,
       supportsElementSize: false,
     });
     expect(capabilitiesFor('web', 0)).toEqual({
@@ -39,6 +41,7 @@ describe('menu capabilities', () => {
       supportsCustomIcons: false,
       supportsInlineSections: true,
       supportsKeyboardTypeahead: true,
+      supportsSearch: true,
       supportsElementSize: false,
       supportsHapticFeedback: false,
     });

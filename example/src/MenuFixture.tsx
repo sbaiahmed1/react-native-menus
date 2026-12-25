@@ -18,9 +18,51 @@ export default function MenuFixture() {
   const [hold, setHold] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [events, setEvents] = useState('');
+  const search = useRef<NativeRef>(null);
+  const [searchable, setSearchable] = useState(true);
+  const [picked, setPicked] = useState<string[]>([]);
   return (
     <>
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
+      <MenuView
+        ref={search}
+        searchable={searchable}
+        selectedIdentifiers={picked}
+        keepOpenOnSelect
+        menuItems={[
+          {
+            identifier: 'menu-search',
+            title: 'Recent',
+            children: [
+              {
+                identifier: 'files',
+                title: 'Files',
+                displayInline: true,
+                children: [
+                  { identifier: 'notes', title: 'Notes', role: 'checkbox' },
+                ],
+              },
+            ],
+          },
+          {
+            identifier: 'finish',
+            title: 'Done',
+            role: 'action',
+            keepOpenOnSelect: false,
+          },
+        ]}
+        onMenuOpen={() => setEvents((value) => value + 'open ')}
+        onMenuClose={() => setEvents((value) => value + 'close ')}
+        onMenuSelect={({ nativeEvent: { identifier } }) => {
+          setEvents((value) => value + identifier + ' ');
+          setPicked([identifier]);
+        }}
+      >
+        <Text>Searchable files</Text>
+      </MenuView>
+      <button onClick={() => search.current?.close()}>Close search</button>
+      <button onClick={() => setSearchable(!searchable)}>Toggle search</button>
+      <div data-testid="search-events">{events}</div>
       <MenuView
         menuItems={[
           { identifier: 'london', title: 'London' },

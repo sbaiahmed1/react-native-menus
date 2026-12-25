@@ -8,6 +8,8 @@ import type {
 } from './MenuViewNativeComponent';
 import { flattenMenuItems, selectionProps, type MenuItem } from './menuItems';
 import NativeMenuView, { Commands } from './MenuViewNativeComponent';
+import { withMenuSearch, type MenuSearchOptions } from './withMenuSearch';
+import { SearchDialog } from './SearchDialog.native';
 
 /**
  * `Commands` is declared with the ref type React Native's codegen parser demands
@@ -20,7 +22,7 @@ const MenuCommands = Commands as unknown as {
   close: (viewRef: MenuViewRef) => void;
 };
 
-export type { MenuItem, MenuSelectEvent };
+export type { MenuItem, MenuSelectEvent, MenuSearchOptions };
 export type MenuItemRole = NonNullable<MenuItem['role']>;
 export type MenuItemState = NonNullable<MenuItem['state']>;
 export type MenuAlignment = NonNullable<NativeMenuViewProps['menuAlignment']>;
@@ -49,6 +51,8 @@ export interface MenuViewProps
   /** Short tap in longPress mode. Holding the trigger opens the menu instead. */
   onPrimaryPress?: () => void;
   menuItems?: readonly MenuItem[];
+  /** Add a Search action for finding items across menu levels. Defaults to false. */
+  searchable?: boolean | MenuSearchOptions;
   /** Controlled multi-selection. Takes precedence over selectedIdentifier. */
   selectedIdentifiers?: readonly string[];
   /** Keep the menu visible after a leaf action (iOS 16+, Android and web). */
@@ -69,7 +73,7 @@ export interface NativeRef {
   close: () => void;
 }
 
-export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
+const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
   (props, ref) => {
     const {
       children,
@@ -159,7 +163,7 @@ export const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
   }
 );
 
-MenuView.displayName = 'MenuView';
+export const MenuView = withMenuSearch(PlatformMenuView, SearchDialog);
 
 const styles = StyleSheet.create({
   overlay: { zIndex: 1 },

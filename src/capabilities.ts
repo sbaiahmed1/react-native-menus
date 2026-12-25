@@ -16,6 +16,7 @@ export function capabilitiesFor(os: string, version: string | number) {
     supportsCustomIcons: supported,
     supportsInlineSections: web || supported,
     supportsKeyboardTypeahead: web || android,
+    supportsSearch: web || supported,
     supportsElementSize: ios && major >= 16,
     supportsHapticFeedback: supported,
   } as const;

@@ -183,7 +183,9 @@ test('typeahead ignores shortcuts and composition and leaves Space available', a
   page,
 }) => {
   await page.getByTestId('folder-picker').press('Enter');
+  await page.keyboard.press('ArrowDown');
   const current = page.getByTestId('accounting');
+  await expect(current).toBeFocused();
   for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'isComposing']) {
     await current.dispatchEvent('keydown', { key: 'm', [modifier]: true });
     await expect(current).toBeFocused();

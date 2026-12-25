@@ -192,6 +192,7 @@
     androidDisplayMode: 'dialog',
     iosElementSize: 'auto',
     keepOpenOnSelect: false,
+    searchable: false,
     disabled: false,
   };
   function build(item) {
@@ -355,6 +356,7 @@
     else if (!web)
       prop('Row size', 'iosElementSize', ['auto', 'small', 'medium', 'large']);
     prop('Keep open', 'keepOpenOnSelect', 'checkbox');
+    if (web) prop('Searchable', 'searchable', 'checkbox');
     prop('Disabled', 'disabled', 'checkbox');
     prop(
       'Alignment',
@@ -424,6 +426,7 @@
     return Object.entries(props).filter(
       ([k, v]) =>
         v !== defaults[k] &&
+        (k !== 'searchable' || web) &&
         (!k.startsWith('ios') || (!web && !android)) &&
         (!k.startsWith('haptic') || !web) &&
         (!/^(android|checked|unchecked)/.test(k) || android)
