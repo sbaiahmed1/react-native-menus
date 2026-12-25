@@ -229,7 +229,9 @@ Try the [interactive menu](https://sbaiahmed1.github.io/react-native-menus/playg
 
 Omitting `role` preserves existing behavior. Submenu parents ignore it. If several sibling radios match, the first with `state: 'on'` wins. Otherwise, the first matching ID in menu order wins. Radio items with `state: 'off'` or `'mixed'` stay unchecked.
 
-Web and Android use distinct checkbox and radio controls. iOS uses UIKit checkmarks for both, with different accessibility hints. Keeping a menu open after selection works on web, Android and iOS 16+. On earlier iOS versions, reopen the menu to choose another filter.
+Explicit `checkbox` and `radio` roles show distinct controls on web and Android. On web, omitting `role` keeps the checkmark on selected rows and leaves unchecked rows unmarked, even when screen readers announce a single choice as a radio button. iOS uses UIKit checkmarks for both roles, with different accessibility hints.
+
+Keeping a menu open after selection works on web, Android and iOS 16+. On earlier iOS versions, reopen the menu to choose another filter.
 
 On Android, tap the submenu heading to go up one level. System Back goes up a level in a dialog and closes an anchored tooltip. Moving between levels keeps the same menu open.
 

@@ -654,6 +654,7 @@
     function row(n, container, inferRadio) {
       if (isInline(n)) {
         const group = document.createElement('div');
+        group.classList.toggle('sep', !!n.separatorBefore);
         group.setAttribute('role', 'group');
         group.setAttribute('aria-label', n.title);
         heading(n.title, false, group);

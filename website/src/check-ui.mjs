@@ -161,6 +161,19 @@ try {
             page.getByRole('button', { name: 'Copy code' })
           ).toBeFocused();
         }
+        await page.getByRole('button', { name: 'Nested' }).click();
+        await page.locator('.itemEdit summary').click();
+        await page.locator('[name=editing]').selectOption('projects');
+        const separator = page.locator('[name=separatorBefore]');
+        await separator.check();
+        await expect(
+          page.getByRole('menuitem', { name: 'Projects' })
+        ).toHaveCSS('border-top-width', '1px');
+        await page.locator('[name=displayInline]').check();
+        const projects = page.getByRole('group', { name: 'Projects' });
+        await expect(projects).toHaveCSS('border-top-width', '1px');
+        await separator.uncheck();
+        await expect(projects).toHaveCSS('border-top-width', '0px');
         await page.getByRole('button', { name: 'Web', exact: true }).click();
         await page.getByRole('button', { name: 'Inline groups' }).click();
         await expect(page.locator('.sample')).toContainText(
