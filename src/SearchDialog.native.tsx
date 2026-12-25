@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,6 +12,11 @@ export function SearchDialog({
   onDismiss,
   onShow,
 }: SearchDialogProps) {
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
+
   return (
     <Modal
       transparent
@@ -24,8 +30,10 @@ export function SearchDialog({
       onShow={() => {
         // Android clears FLAG_NOT_FOCUSABLE after onShow. Let the input
         // method attach to the new window before requesting focus.
-        if (Platform.OS === 'android') setTimeout(onShow, 150);
-        else onShow();
+        if (Platform.OS === 'android') {
+          clearTimeout(focusTimer.current);
+          focusTimer.current = setTimeout(onShow, 150);
+        } else onShow();
       }}
     >
       <KeyboardAvoidingView

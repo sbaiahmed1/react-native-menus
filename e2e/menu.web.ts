@@ -640,6 +640,19 @@ test('keep-open updates recover focus without resurrecting removed submenus', as
   await expect(page.locator('output')).toHaveText('open close');
 });
 
+test('selecting a menu action that removes its trigger still delivers one close', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  const trigger = page.getByRole('button', { name: 'File actions' });
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Delete file' }).click();
+  await expect(trigger).toHaveCount(0);
+  await expect(page.getByTestId('search-events')).toHaveText(
+    'open delete close'
+  );
+});
+
 test('retained refs honor disabled and callbacks track committed visibility', async ({
   page,
 }) => {

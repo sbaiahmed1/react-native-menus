@@ -17,6 +17,12 @@ import { SearchDialog } from './SearchDialog.web';
 const useBrowserLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+function notify(handler: MenuViewProps['onMenuOpen']) {
+  handler?.({ nativeEvent: null } as Parameters<
+    NonNullable<typeof handler>
+  >[0]);
+}
+
 // React Native Web forwards DOM events and its host ref on the styled View.
 const Trigger = View as unknown as React.ComponentType<
   Omit<React.ComponentPropsWithRef<'div'>, 'style'> &
@@ -40,6 +46,7 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
     const suppressClick = useRef(false);
     const [requested, setAnchor] = useState<HTMLElement | null>(null);
     const presented = useRef(false);
+    const closeHandler = useRef(props.onMenuClose);
     const last = useRef(false);
     const id = React.useId();
     const scheme = useColorScheme();
@@ -77,14 +84,22 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
     // Only notify for committed visibility changes. Batched open/close calls
     // can cancel each other without ever mounting a panel.
     useBrowserLayoutEffect(() => {
+      closeHandler.current = props.onMenuClose;
       if (inactive && requested) setAnchor(null);
       if (presented.current === !!anchor) return;
       presented.current = !!anchor;
-      const notify = anchor ? props.onMenuOpen : props.onMenuClose;
-      notify?.({ nativeEvent: null } as Parameters<
-        NonNullable<typeof notify>
-      >[0]);
+      notify(anchor ? props.onMenuOpen : props.onMenuClose);
     }, [anchor, inactive, requested, props.onMenuOpen, props.onMenuClose]);
+
+    // Deleting the trigger in onMenuSelect skips the next visibility update.
+    useEffect(
+      () => () => {
+        if (!presented.current) return;
+        presented.current = false;
+        notify(closeHandler.current);
+      },
+      []
+    );
 
     useImperativeHandle(ref, () => ({
       open: () => open(),

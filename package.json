@@ -39,6 +39,7 @@
   "scripts": {
     "example": "yarn workspace react-native-menu-example",
     "test": "jest",
+    "test:types": "tsc -p e2e/consumer && tsc -p e2e/consumer --customConditions react-native-strict-api --skipLibCheck",
     "typecheck": "tsc",
     "lint": "eslint \"**/*.{js,mjs,ts,tsx}\"",
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",

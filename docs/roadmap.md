@@ -37,3 +37,9 @@ In [Inbox filters](../example/src/AdvancedMenu.tsx), type **l** to focus Labels,
 Use [touch search](../README.md#touch-search) when people know part of an item's name but would have to scroll to find it. Short menus can leave it off to save a row.
 
 In the [60-folder picker](../example/src/App.tsx), tap **Search folders**, enter **notes** and select Meeting Notes. Try **market** to check that Market Research stays disabled. Cancel and reopen to verify the query resets and the selected folder persists. The [browser tests](../e2e/search.web.ts) also cover nested results and menus that stay open after selection.
+
+## Compatibility and performance
+
+Run `yarn prepare && yarn test:types` to check the package declarations that apps import. The [consumer fixture](../e2e/consumer/menu.tsx) exercises the original single-select picker and a menu with newer options. Both must compile with standard and strict React Native types. Keep the standard check's `skipLibCheck` disabled so an invalid import in a generated declaration fails CI.
+
+In the [example app](../example/README.md), turn on **Use 1,000 folders** under **Long menus**. Open **Search folders**, type **folder** one letter at a time, then narrow the query to **folder 999**. While every title matches, unchanged rows should not render again on each keystroke. Check that clearing the query restores the list, that selection updates appear immediately and that keyboard users can reach the last result.

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -130,65 +130,15 @@ export function SearchPanel({
                   {options.emptyText || 'No results'}
                 </Text>
               )}
-              {matches.map((row, index) => {
-                const checked = row.mixed ? 'mixed' : row.checked;
-                const role = row.role === 'action' ? 'button' : row.role;
-                const secondary = [row.path, row.subtitle]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <Pressable
-                    key={row.identifier}
-                    testID={row.testID ?? row.identifier}
-                    disabled={row.disabled}
-                    accessibilityRole={role}
-                    {...(Platform.OS === 'web' &&
-                      role === 'radio' && {
-                        dataSet: { radioGroup: row.group },
-                      })}
-                    aria-disabled={!!row.disabled}
-                    aria-checked={role === 'button' ? undefined : checked}
-                    accessibilityLabel={row.accessibilityLabel}
-                    accessibilityHint={row.accessibilityHint}
-                    onPress={() => onSelect(row)}
-                    style={({ pressed }) => [
-                      styles.row,
-                      index > 0 && styles.divider,
-                      { borderColor: colors.line },
-                      pressed && { backgroundColor: colors.field },
-                      row.disabled && styles.disabled,
-                    ]}
-                  >
-                    <View style={styles.copy}>
-                      <Text
-                        style={[
-                          styles.title,
-                          {
-                            color: row.destructive
-                              ? colors.danger
-                              : colors.text,
-                          },
-                        ]}
-                      >
-                        {row.title}
-                      </Text>
-                      {!!secondary && (
-                        <Text style={[styles.detail, { color: colors.muted }]}>
-                          {secondary}
-                        </Text>
-                      )}
-                    </View>
-                    {!!checked && (
-                      <Text
-                        aria-hidden
-                        style={[styles.mark, { color: colors.accent }]}
-                      >
-                        {row.mixed ? '−' : '✓'}
-                      </Text>
-                    )}
-                  </Pressable>
-                );
-              })}
+              {matches.map((row, index) => (
+                <SearchResult
+                  key={row.identifier}
+                  row={row}
+                  divider={index > 0}
+                  colors={colors}
+                  onSelect={onSelect}
+                />
+              ))}
             </ScrollView>
           </View>
         </View>
@@ -196,6 +146,69 @@ export function SearchPanel({
     </Dialog>
   );
 }
+
+// Filtering keeps row references stable. Reuse matches while the query changes.
+const SearchResult = memo(function Result({
+  row,
+  divider,
+  colors,
+  onSelect,
+}: {
+  row: SearchRow;
+  divider: boolean;
+  colors: typeof light;
+  onSelect: Props['onSelect'];
+}) {
+  const checked = row.mixed ? 'mixed' : row.checked;
+  const role = row.role === 'action' ? 'button' : row.role;
+  const secondary = [row.path, row.subtitle].filter(Boolean).join(' · ');
+  return (
+    <Pressable
+      testID={row.testID ?? row.identifier}
+      disabled={row.disabled}
+      accessibilityRole={role}
+      {...(Platform.OS === 'web' &&
+        role === 'radio' && {
+          dataSet: { radioGroup: row.group },
+        })}
+      aria-disabled={!!row.disabled}
+      aria-checked={role === 'button' ? undefined : checked}
+      accessibilityLabel={row.accessibilityLabel}
+      accessibilityHint={row.accessibilityHint}
+      onPress={() => onSelect(row)}
+      style={({ pressed }) => [
+        styles.row,
+        divider && styles.divider,
+        { borderColor: colors.line },
+        pressed && { backgroundColor: colors.field },
+        row.disabled && styles.disabled,
+      ]}
+    >
+      <View style={styles.copy}>
+        <Text
+          style={[
+            styles.title,
+            {
+              color: row.destructive ? colors.danger : colors.text,
+            },
+          ]}
+        >
+          {row.title}
+        </Text>
+        {!!secondary && (
+          <Text style={[styles.detail, { color: colors.muted }]}>
+            {secondary}
+          </Text>
+        )}
+      </View>
+      {!!checked && (
+        <Text aria-hidden style={[styles.mark, { color: colors.accent }]}>
+          {row.mixed ? '−' : '✓'}
+        </Text>
+      )}
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   overlay: {

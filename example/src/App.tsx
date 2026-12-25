@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -279,24 +279,59 @@ const folders = [
 }));
 
 function FolderPicker() {
-  const [folder, setFolder] = useState<MenuSelectEvent>(folders[0]!);
+  const [large, setLarge] = useState(false);
+  const items = useMemo(
+    () =>
+      large
+        ? Array.from({ length: 1000 }, (_, index) => ({
+            identifier: `folder-${index}`,
+            title: `Folder ${index}`,
+            subtitle:
+              index % 10 === 0 ? 'Shared with the entire team' : undefined,
+          }))
+        : folders,
+    [large]
+  );
+  const [selection, setSelection] = useState<MenuSelectEvent>();
+  const folder = selection ?? items[0]!;
   return (
-    <MenuView
-      testID="folder-picker"
-      accessibilityLabel={`Move to folder, ${folder.title}`}
-      menuItems={folders}
-      searchable={{ label: 'Search folders', emptyText: 'No folders found' }}
-      androidDisplayMode="tooltip"
-      androidMenuMaxHeight={320}
-      menuAlignment="start"
-      themeVariant="dark"
-      selectedIdentifier={folder.identifier}
-      onMenuSelect={({ nativeEvent }) => setFolder(nativeEvent)}
-    >
-      <View style={styles.button}>
-        <Text style={styles.buttonText}>Move to · {folder.title}</Text>
+    <>
+      <View style={styles.row}>
+        <Text style={styles.label}>Use 1,000 folders</Text>
+        <Switch
+          accessibilityLabel="Use 1,000 folders"
+          value={large}
+          onValueChange={(enabled) => {
+            setLarge(enabled);
+            setSelection(undefined);
+          }}
+        />
       </View>
-    </MenuView>
+      <MenuView
+        testID="folder-picker"
+        accessibilityLabel={`Move to folder, ${folder.title}`}
+        menuItems={items}
+        searchable={{ label: 'Search folders', emptyText: 'No folders found' }}
+        androidDisplayMode="tooltip"
+        androidMenuMaxHeight={320}
+        menuAlignment="start"
+        themeVariant="dark"
+        selectedIdentifier={folder.identifier}
+        onMenuSelect={({ nativeEvent }) => setSelection(nativeEvent)}
+      >
+        <View style={styles.button}>
+          <Text style={styles.buttonText}>Move to · {folder.title}</Text>
+        </View>
+      </MenuView>
+      <Text style={styles.status}>
+        {large
+          ? 'Tap Search folders and enter “folder 999” to find the last item.'
+          : 'Tap Search folders and enter “notes” to find Meeting Notes.'}
+        {!large &&
+          getMenuCapabilities().supportsKeyboardTypeahead &&
+          ' Or type “mar” in the menu and press Enter to select Marketing.'}
+      </Text>
+    </>
   );
 }
 
@@ -343,11 +378,6 @@ export default function App() {
           Long menus
         </Text>
         <FolderPicker />
-        <Text style={styles.status}>
-          Tap Search folders and enter “notes” to find Meeting Notes.
-          {getMenuCapabilities().supportsKeyboardTypeahead &&
-            ' Or type “mar” in the menu and press Enter to select Marketing.'}
-        </Text>
       </ScrollView>
     </View>
   );

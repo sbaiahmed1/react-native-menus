@@ -44,6 +44,28 @@ test.describe('touch', () => {
   });
 });
 
+test('a 1,000-item search keeps matches reachable and resets when switching lists', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const toggle = page.getByRole('switch', { name: 'Use 1,000 folders' });
+  const trigger = page.getByTestId('folder-picker');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Search folders' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search folders' });
+  const query = dialog.getByRole('textbox');
+  await query.pressSequentially('folder');
+  await expect(dialog.getByRole('radio')).toHaveCount(1000);
+  await query.pressSequentially(' 999');
+  await expect(dialog.getByRole('radio')).toHaveCount(1);
+  await dialog.getByTestId('folder-999').press('Enter');
+  await expect(trigger).toHaveAccessibleName('Move to folder, Folder 999');
+  await toggle.uncheck();
+  await expect(trigger).toHaveAccessibleName('Move to folder, Accounting');
+});
+
 test('search dismisses without a selection and reopens with a fresh query', async ({
   page,
 }) => {

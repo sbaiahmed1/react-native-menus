@@ -142,6 +142,7 @@ The `package.json` file contains various scripts for common tasks:
 
 - `yarn`: setup project by installing dependencies.
 - `yarn typecheck`: type-check files with TypeScript.
+- Run `yarn prepare && yarn test:types` to check the built package in a [consumer app](e2e/consumer/menu.tsx) with both standard and strict React Native types.
 - `yarn lint`: lint files with ESLint.
 - `yarn test`: run unit tests with Jest.
 - `yarn example start`: start the Metro server for the example app.

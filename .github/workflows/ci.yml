@@ -65,6 +65,9 @@ jobs:
       - name: Build package
         run: yarn prepare
 
+      - name: Check the package types in a consumer app
+        run: yarn test:types
+
   build-android:
     runs-on: ubuntu-latest
 
