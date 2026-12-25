@@ -48,9 +48,16 @@ export function withMenuSearch(
       const menu = useRef<NativeRef>(null);
       const pending = useRef(false);
       const deferredClose = useRef<CloseEvent | null>(null);
+      const closeHandler = useRef(onMenuClose);
       const [searching, setSearching] = useState(false);
 
       const dismiss = useCallback(() => setSearching(false), []);
+      const notifyClose = useCallback(() => {
+        const event = deferredClose.current;
+        if (!event) return;
+        deferredClose.current = null;
+        closeHandler.current?.(event);
+      }, []);
 
       // A caller may retain this handle across selection or searchable changes.
       useImperativeHandle(
@@ -72,18 +79,17 @@ export function withMenuSearch(
       );
 
       useEffect(() => {
+        closeHandler.current = onMenuClose;
         if (!available) {
           pending.current = false;
           if (searching) dismiss();
         }
         // Notify after the panel unmounts and the parent's selection commits.
-        // Clear first so a reentrant close cannot deliver the event twice.
-        if (!searching && deferredClose.current) {
-          const event = deferredClose.current;
-          deferredClose.current = null;
-          onMenuClose?.(event);
-        }
-      }, [searching, available, dismiss, onMenuClose]);
+        if (!searching) notifyClose();
+      }, [searching, available, dismiss, onMenuClose, notifyClose]);
+
+      // Selecting a result can remove the trigger and skip the next render.
+      useEffect(() => notifyClose, [notifyClose]);
 
       // Menus without search receive their original handlers and items.
       const overrides: MenuProps | undefined = items && {
