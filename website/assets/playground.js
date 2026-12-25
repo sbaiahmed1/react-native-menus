@@ -167,6 +167,8 @@
     stage = q('.stage'),
     feedback = q('.feedback');
   const showWeb = window.MenuExamples.createPreview(q('#live-menu'));
+  const searchAction = { title: 'Search', role: 'action' };
+  let searching = false;
   const typeahead = window.MenuExamples.createTypeahead();
   let web = true;
   let reveal = '',
@@ -356,7 +358,7 @@
     else if (!web)
       prop('Row size', 'iosElementSize', ['auto', 'small', 'medium', 'large']);
     prop('Keep open', 'keepOpenOnSelect', 'checkbox');
-    if (web) prop('Searchable', 'searchable', 'checkbox');
+    prop('Searchable', 'searchable', 'checkbox');
     prop('Disabled', 'disabled', 'checkbox');
     prop(
       'Alignment',
@@ -399,6 +401,7 @@
     return (
       android &&
       (props.androidDisplayMode === 'dialog' ||
+        props.searchable ||
         mode === 'multi' ||
         props.keepOpenOnSelect ||
         props.menuAlignment !== 'auto' ||
@@ -426,7 +429,6 @@
     return Object.entries(props).filter(
       ([k, v]) =>
         v !== defaults[k] &&
-        (k !== 'searchable' || web) &&
         (!k.startsWith('ios') || (!web && !android)) &&
         (!k.startsWith('haptic') || !web) &&
         (!/^(android|checked|unchecked)/.test(k) || android)
@@ -596,6 +598,16 @@
         : mode === 'multi'
           ? ' (' + chosen.length + ')'
           : '');
+    const menuProps = {
+      ...Object.fromEntries(activeSettings()),
+      menuItems: tree,
+      selectedIdentifier: mode === 'single' ? chosen[0] : undefined,
+      selectedIdentifiers: sortBy
+        ? [...chosen, sortBy]
+        : mode === 'multi'
+          ? chosen
+          : undefined,
+    };
     if (web) {
       opened = false;
       const hint = props.disabled
@@ -607,16 +619,9 @@
             : 'Click or press Enter to open';
       feedback.textContent = message || hint;
       showWeb({
-        ...Object.fromEntries(activeSettings()),
-        menuItems: tree,
+        ...menuProps,
         onPrimaryPress: hasPrimaryPress() ? readMessage : undefined,
         label: triggerLabel,
-        selectedIdentifier: mode === 'single' ? chosen[0] : undefined,
-        selectedIdentifiers: sortBy
-          ? [...chosen, sortBy]
-          : mode === 'multi'
-            ? chosen
-            : undefined,
         onMenuOpen: () => {
           feedback.textContent = navigationHint;
         },
@@ -632,7 +637,21 @@
       source();
       return;
     }
-    showWeb(null);
+    if (searching) {
+      showWeb({
+        ...menuProps,
+        searchOnly: true,
+        onDismiss() {
+          searching = false;
+          render();
+        },
+        onSelect({ identifier, keepOpenOnSelect }) {
+          selectItem(identifier);
+          searching = keepOpenOnSelect;
+          render('onMenuSelect · ' + identifier);
+        },
+      });
+    } else showWeb(null);
     trigger.disabled = props.disabled;
     trigger.setAttribute('aria-expanded', String(opened));
     trigger.textContent = triggerLabel + ' ▾';
@@ -784,6 +803,12 @@
         b.insertBefore(mark, label);
       else b.append(mark);
       b.onclick = () => {
+        if (n === searchAction) {
+          searching = true;
+          trigger.focus({ preventScroll: true });
+          setOpen(false);
+          return;
+        }
         if (n.children) {
           stack.push(n);
           render();
@@ -801,6 +826,7 @@
       };
       container.append(b);
     }
+    if (!current && props.searchable) row(searchAction, pop, false);
     rows(current?.children ?? tree, pop);
     positionMenu();
     feedback.textContent = props.disabled

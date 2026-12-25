@@ -50,17 +50,11 @@ export function withMenuSearch(
       const deferredClose = useRef<CloseEvent | null>(null);
       const [searching, setSearching] = useState(false);
 
-      const dismiss = useCallback(() => {
-        pending.current = false;
-        const event = deferredClose.current;
-        if (!event) return;
-        deferredClose.current = null;
-        setSearching(false);
-        onMenuClose?.(event);
-      }, [onMenuClose]);
+      const dismiss = useCallback(() => setSearching(false), []);
 
+      // A caller may retain this handle across selection or searchable changes.
       useImperativeHandle(
-        enabled ? ref : null,
+        ref,
         () => ({
           open() {
             if (!pending.current && !deferredClose.current)
@@ -82,10 +76,16 @@ export function withMenuSearch(
           pending.current = false;
           if (searching) dismiss();
         }
-      }, [searching, available, dismiss]);
+        // Notify after the panel unmounts and the parent's selection commits.
+        // Clear first so a reentrant close cannot deliver the event twice.
+        if (!searching && deferredClose.current) {
+          const event = deferredClose.current;
+          deferredClose.current = null;
+          onMenuClose?.(event);
+        }
+      }, [searching, available, dismiss, onMenuClose]);
 
-      // Keep the original trigger mounted when search is toggled. Menus
-      // without search receive their original handlers, items and ref.
+      // Menus without search receive their original handlers and items.
       const overrides: MenuProps | undefined = items && {
         menuItems: items,
         onMenuSelect(event) {
@@ -112,7 +112,7 @@ export function withMenuSearch(
 
       return (
         <>
-          <Menu {...props} {...overrides} ref={enabled ? menu : ref} />
+          <Menu {...props} {...overrides} ref={menu} />
           {searching && available && (
             <SearchPanel
               Dialog={Dialog}

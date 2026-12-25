@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   useColorScheme,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { filterRows, type SearchRow } from './menuSearch';
@@ -51,6 +52,7 @@ export function SearchPanel({
   onSelect,
 }: Props) {
   const system = useColorScheme();
+  const { height, width } = useWindowDimensions();
   const colors =
     (theme && theme !== 'system' ? theme : system) === 'dark' ? dark : light;
   const [query, setQuery] = useState('');
@@ -65,7 +67,7 @@ export function SearchPanel({
 
   return (
     <Dialog label={label} onShow={focusInput} onDismiss={onDismiss}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, width > height && styles.landscape]}>
         <Pressable
           accessible={false}
           tabIndex={-1}
@@ -140,6 +142,10 @@ export function SearchPanel({
                     testID={row.testID ?? row.identifier}
                     disabled={row.disabled}
                     accessibilityRole={role}
+                    {...(Platform.OS === 'web' &&
+                      role === 'radio' && {
+                        dataSet: { radioGroup: row.group },
+                      })}
                     aria-disabled={!!row.disabled}
                     aria-checked={role === 'button' ? undefined : checked}
                     accessibilityLabel={row.accessibilityLabel}
@@ -201,6 +207,7 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'ios' ? 64 : 24,
     paddingBottom: 24,
   },
+  landscape: { paddingTop: 8, paddingBottom: 8 },
   frame: { width: '100%', maxWidth: 480, flex: 1, maxHeight: 540 },
   panel: { borderRadius: 20, overflow: 'hidden', maxHeight: '100%' },
   header: {

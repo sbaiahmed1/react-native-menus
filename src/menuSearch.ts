@@ -39,8 +39,11 @@ export function searchRows(
   options: SelectionOptions = {}
 ) {
   const resolve = createAccessibleLevelResolver(options);
-  const rows: (ResolvedItem & { path: string })[] = [];
+  const rows: (ResolvedItem & { path: string; group: number })[] = [];
+  let nextGroup = 0;
   function visit(level: readonly MenuItem[], path: string) {
+    // Distinct sibling lists can share a title, or have no title at all.
+    const group = nextGroup++;
     // Resolve each original sibling group before filtering, including radio ties.
     const resolved = resolve(level);
     level.forEach((item, index) => {
@@ -49,7 +52,7 @@ export function searchRows(
           visit(item.children, [path, item.title].filter(Boolean).join(' › '));
         }
       } else {
-        rows.push({ ...resolved[index]!, path });
+        rows.push({ ...resolved[index]!, path, group });
       }
     });
   }

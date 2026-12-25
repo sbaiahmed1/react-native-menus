@@ -21,11 +21,14 @@ export default function MenuFixture() {
   const search = useRef<NativeRef>(null);
   const [searchable, setSearchable] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
+  const [closedSelection, setClosedSelection] = useState('');
   return (
     <>
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>
       <MenuView
-        ref={search}
+        ref={(value) => {
+          search.current ??= value;
+        }}
         searchable={searchable}
         selectedIdentifiers={picked}
         keepOpenOnSelect
@@ -45,6 +48,38 @@ export default function MenuFixture() {
             ],
           },
           {
+            identifier: 'sort-field',
+            title: 'Sort',
+            children: [
+              { identifier: 'sort-date', title: 'Sort by date', role: 'radio' },
+              {
+                identifier: 'sort-size',
+                title: 'Sort by size',
+                role: 'radio',
+                disabled: true,
+              },
+              { identifier: 'other', title: 'Other', role: 'radio' },
+              { identifier: 'sort-name', title: 'Sort by name', role: 'radio' },
+            ],
+          },
+          {
+            identifier: 'sort-direction',
+            title: 'Sort',
+            displayInline: true,
+            children: [
+              {
+                identifier: 'sort-asc',
+                title: 'Sort ascending',
+                role: 'radio',
+              },
+              {
+                identifier: 'sort-desc',
+                title: 'Sort descending',
+                role: 'radio',
+              },
+            ],
+          },
+          {
             identifier: 'finish',
             title: 'Done',
             role: 'action',
@@ -52,7 +87,10 @@ export default function MenuFixture() {
           },
         ]}
         onMenuOpen={() => setEvents((value) => value + 'open ')}
-        onMenuClose={() => setEvents((value) => value + 'close ')}
+        onMenuClose={() => {
+          setClosedSelection(picked.join(', '));
+          setEvents((value) => value + 'close ');
+        }}
         onMenuSelect={({ nativeEvent: { identifier } }) => {
           setEvents((value) => value + identifier + ' ');
           setPicked([identifier]);
@@ -60,9 +98,11 @@ export default function MenuFixture() {
       >
         <Text>Searchable files</Text>
       </MenuView>
+      <button onClick={() => search.current?.open()}>Open search menu</button>
       <button onClick={() => search.current?.close()}>Close search</button>
       <button onClick={() => setSearchable(!searchable)}>Toggle search</button>
       <div data-testid="search-events">{events}</div>
+      <div data-testid="closed-selection">{closedSelection}</div>
       <MenuView
         menuItems={[
           { identifier: 'london', title: 'London' },

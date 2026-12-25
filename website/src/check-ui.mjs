@@ -106,10 +106,26 @@ try {
         await expect(search.getByTestId('market research')).toBeDisabled();
         await search.getByTestId('marketing').click();
         await expect(trigger).toContainText('Move to marketing');
-        await page
-          .getByRole('button', { name: 'Android', exact: true })
-          .click();
-        await expect(page.locator('.sample')).not.toContainText('searchable');
+        for (const platform of ['iOS', 'Android']) {
+          await page
+            .getByRole('button', { name: platform, exact: true })
+            .click();
+          const toggle = page.locator('[name=searchable]');
+          await expect(toggle).toBeChecked();
+          await expect(page.locator('.sample')).toContainText('searchable');
+          await page
+            .getByRole('menuitem', { name: 'Search', exact: true })
+            .click();
+          await search.getByRole('textbox').fill('ket');
+          await expect(search.getByTestId('market research')).toBeDisabled();
+          await expect(search.getByTestId('marketing')).toBeChecked();
+          await search.getByTestId('marketing').click();
+          await expect(search).toHaveCount(0);
+          await expect(page.locator('.stage .trigger')).toBeFocused();
+          await toggle.uncheck();
+          await expect(page.locator('.sample')).not.toContainText('searchable');
+          await toggle.check();
+        }
         await page.locator('.stage .trigger').press('ArrowDown');
         await page.keyboard.type('mar');
         await expect(

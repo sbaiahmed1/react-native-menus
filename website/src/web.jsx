@@ -2,6 +2,9 @@ import React, { useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Text } from 'react-native';
 import { MenuView } from 'react-native-menus';
+import { SearchPanel } from '../../src/SearchPanel';
+import { SearchDialog } from '../../src/SearchDialog.web';
+import { searchRows } from '../../src/menuSearch';
 export { createTypeahead } from '../../src/typeahead.web';
 
 const triggerStyle = {
@@ -15,11 +18,25 @@ function subscribeTheme(listener) {
   document.addEventListener('site-theme', listener);
   return () => document.removeEventListener('site-theme', listener);
 }
-function Trigger({ label, ...props }) {
+function Trigger({ label, searchOnly, ...props }) {
   const theme = useSyncExternalStore(
     subscribeTheme,
     () => document.documentElement.style.colorScheme
   );
+  // The simulated native menus can use the library's real search panel.
+  if (searchOnly) {
+    return (
+      <SearchPanel
+        Dialog={SearchDialog}
+        label="Search"
+        options={{}}
+        rows={searchRows(props.menuItems, props)}
+        theme={props.themeVariant ?? theme}
+        onDismiss={props.onDismiss}
+        onSelect={props.onSelect}
+      />
+    );
+  }
   return (
     <MenuView themeVariant={theme} {...props}>
       <Text style={triggerStyle}>{label} ▾</Text>
