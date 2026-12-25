@@ -285,6 +285,7 @@ function FolderPicker() {
       testID="folder-picker"
       accessibilityLabel={`Move to folder, ${folder.title}`}
       menuItems={folders}
+      searchable={{ label: 'Search folders', emptyText: 'No folders found' }}
       androidDisplayMode="tooltip"
       androidMenuMaxHeight={320}
       menuAlignment="start"
@@ -304,6 +305,7 @@ export default function App() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
@@ -341,12 +343,11 @@ export default function App() {
           Long menus
         </Text>
         <FolderPicker />
-        {getMenuCapabilities().supportsKeyboardTypeahead && (
-          <Text style={styles.status}>
-            Open the menu and type “mar” to focus Marketing. Press Enter to
-            select it.
-          </Text>
-        )}
+        <Text style={styles.status}>
+          Tap Search folders and enter “notes” to find Meeting Notes.
+          {getMenuCapabilities().supportsKeyboardTypeahead &&
+            ' Or type “mar” in the menu and press Enter to select Marketing.'}
+        </Text>
       </ScrollView>
     </View>
   );

@@ -97,9 +97,19 @@ try {
         await expect(page.getByTestId('marketing')).toBeFocused();
         await expect(page.getByTestId('accounting')).toBeChecked();
         await page.keyboard.press('Escape');
+        await page.locator('[name=searchable]').check();
+        await expect(page.locator('.sample')).toContainText('searchable');
+        await trigger.click();
+        await page.getByRole('menuitem', { name: 'Search' }).click();
+        const search = page.getByRole('dialog', { name: 'Search' });
+        await search.getByRole('textbox').fill('ket');
+        await expect(search.getByTestId('market research')).toBeDisabled();
+        await search.getByTestId('marketing').click();
+        await expect(trigger).toContainText('Move to marketing');
         await page
           .getByRole('button', { name: 'Android', exact: true })
           .click();
+        await expect(page.locator('.sample')).not.toContainText('searchable');
         await page.locator('.stage .trigger').press('ArrowDown');
         await page.keyboard.type('mar');
         await expect(

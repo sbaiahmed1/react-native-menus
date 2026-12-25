@@ -1,6 +1,7 @@
 export { MenuView, MenuView as default } from './MenuView.web';
 export type {
   MenuItem,
+  MenuSearchOptions,
   MenuItemRole,
   MenuSelectEvent,
   MenuItemState,

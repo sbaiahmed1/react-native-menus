@@ -280,9 +280,32 @@ Open the [folder picker](example/src/App.tsx) or the [Typeahead playground](http
 
 Typeahead works automatically on web and with a hardware keyboard in Android dialogs and custom anchored tooltips. Rebuild the Android app to pick up the native change. iOS and simple Android system popups keep their platform keyboard behavior.
 
+## Touch search
+
+For long menus, set `searchable` to add **Search** as the first action on iOS, Android and web. Tap it to open a focused search field. In the [folder picker](example/src/App.tsx), enter **notes** to find **Meeting Notes** anywhere in the list. You can also enable **Searchable** in the [Web playground](https://sbaiahmed1.github.io/react-native-menus/playground/?preset=typeahead) and try **ket**.
+
+```tsx
+<MenuView
+  menuItems={folders}
+  searchable={{ label: 'Search folders', emptyText: 'No folders found' }}
+  selectedIdentifier={folder.identifier}
+  onMenuSelect={({ nativeEvent }) => setFolder(nativeEvent)}
+>
+  <Text>Move to · {folder.title}</Text>
+</MenuView>
+```
+
+Pass `true` for the default labels or supply a `MenuSearchOptions` object. The defaults are `label` (“Search”), `clearLabel` (“Clear search”), `cancelLabel` (“Cancel”) and `emptyText` (“No results”). The label also names the input.
+
+- Search matches any part of a leaf's title, ignoring case and surrounding query spaces. Nested results show their parent path. Disabled items stay disabled and disabled groups hide their children.
+- Selecting a result sends the original identifier and title. Controlled checkmarks and `keepOpenOnSelect` still apply. Opening search sends no selection event. The menu and search share one `onMenuOpen` / `onMenuClose` cycle.
+- Cancel, tap outside or call `ref.current?.close()` to dismiss. Reopening starts with an empty query. The results panel uses `themeVariant` and text labels. Native menu icons, sizing and haptics apply to the original menu.
+
+If the trigger is inside a React Native `ScrollView` or `FlatList`, set `keyboardShouldPersistTaps="handled"` on the containing list so a single tap selects a result while the keyboard is open.
+
 ## Platform capabilities
 
-Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
+Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsSearch`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
 
 ```tsx
 import { useRef } from 'react';
@@ -313,6 +336,7 @@ export function Actions() {
 | --- | --- |
 | `children` | React content that serves as the trigger. Put custom layout and styling here. |
 | `menuItems` | Readonly array of [menu items](#menuitem). Defaults to `[]`. |
+| `searchable` | Add [touch search](#touch-search) with `true` or a `MenuSearchOptions` object. Defaults to `false`. |
 | `selectedIdentifier` | String ID of the checked item. |
 | `selectedIdentifiers` | Readonly array of checked IDs. Takes precedence over `selectedIdentifier`, even when empty. |
 | `keepOpenOnSelect` | Keep the menu open after a selection. Defaults to `false`. |

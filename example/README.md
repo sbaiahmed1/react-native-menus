@@ -7,7 +7,10 @@ Try the menus in a browser or an [Expo](https://docs.expo.dev/) development buil
 - **[Tap to read, hold for actions](src/Inbox.tsx)** — Tap Maya’s message to read it. Hold it and select Reply. The counters should show one read, one menu and one action. Hold Sam’s message and dismiss the menu to check that the read count stays at one. On Android, Maya’s row opens a dialog and Sam’s opens a tooltip.
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
 - **[Keyboard typeahead](../README.md#keyboard-typeahead)** — Open **Move to** under **Long menus** on web or Android with a keyboard. Type **mar** to scroll to Marketing while Accounting stays selected. Press Enter to select Marketing. Reopen and press **m** repeatedly to cycle past the disabled Market Research folder.
+- **[Touch search](../README.md#touch-search)** — Open **Move to** and tap **Search folders**. Enter **market** to see a disabled Market Research alongside Marketing. Clear the query, type **notes** and tap Meeting Notes. Reopen search and cancel to check that the choice persists.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
+
+See the **market** search results on [iOS](../docs/touch-search/ios.png), [Android](../docs/touch-search/android.png) and [web](../docs/touch-search/web.png).
 
 Watch the [folder picker demo](../docs/menu-interactions/folder-picker.gif) ([1080p MP4](../docs/menu-interactions/folder-picker.mp4)) to compare scrolling and tapping on iOS with keyboard typeahead on Android and web.
 
