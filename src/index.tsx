@@ -9,6 +9,7 @@ import type {
 import { flattenMenuItems, selectionProps, type MenuItem } from './menuItems';
 import NativeMenuView, { Commands } from './MenuViewNativeComponent';
 import { withMenuSearch, type MenuSearchOptions } from './withMenuSearch';
+import type { MenuAsyncOptions } from './useAsyncMenuItems';
 import { SearchDialog } from './SearchDialog.native';
 
 /**
@@ -22,7 +23,7 @@ const MenuCommands = Commands as unknown as {
   close: (viewRef: MenuViewRef) => void;
 };
 
-export type { MenuItem, MenuSelectEvent, MenuSearchOptions };
+export type { MenuItem, MenuSelectEvent, MenuSearchOptions, MenuAsyncOptions };
 export type MenuItemRole = NonNullable<MenuItem['role']>;
 export type MenuItemState = NonNullable<MenuItem['state']>;
 export type MenuAlignment = NonNullable<NativeMenuViewProps['menuAlignment']>;
@@ -51,6 +52,10 @@ export interface MenuViewProps
   /** Short tap in longPress mode. Holding the trigger opens the menu instead. */
   onPrimaryPress?: () => void;
   menuItems?: readonly MenuItem[];
+  /** Fetch a fresh item tree on each open. Takes precedence over menuItems. */
+  loadMenuItems?: (signal: AbortSignal) => Promise<readonly MenuItem[]>;
+  /** Labels for loading, empty and failed requests. */
+  asyncOptions?: MenuAsyncOptions;
   /** Add a Search action for finding items across menu levels. Defaults to false. */
   searchable?: boolean | MenuSearchOptions;
   /** Controlled multi-selection. Takes precedence over selectedIdentifier. */

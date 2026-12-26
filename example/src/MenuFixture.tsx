@@ -11,6 +11,43 @@ const branch = {
 };
 const restore = { identifier: 'restore', title: 'Restore rows' };
 
+function AsyncFixture() {
+  const menu = useRef<NativeRef>(null);
+  const [events, setEvents] = useState<string[]>([]);
+  const [remote, setRemote] = useState(true);
+  const [disabled, setDisabled] = useState(false);
+  const record = (event: string) => setEvents((prev) => [...prev, event]);
+  const load = async (signal: AbortSignal) => {
+    record('load');
+    // Deliberately let a cancelled response arrive after a later one.
+    const response = await fetch('/async-items');
+    const items = await response.json();
+    record(signal.aborted ? 'aborted' : 'ready');
+    return items;
+  };
+  return (
+    <>
+      <MenuView
+        ref={menu}
+        disabled={disabled}
+        menuItems={[restore]}
+        loadMenuItems={remote ? load : undefined}
+        keepOpenOnSelect
+        onMenuOpen={() => record('open')}
+        onMenuClose={() => record('close')}
+        onMenuSelect={({ nativeEvent }) => record(nativeEvent.identifier)}
+      >
+        <Text>Dynamic actions</Text>
+      </MenuView>
+      <button onClick={() => menu.current?.open()}>Load actions</button>
+      <button onClick={() => menu.current?.close()}>Dismiss actions</button>
+      <button onClick={() => setRemote(!remote)}>Switch source</button>
+      <button onClick={() => setDisabled(!disabled)}>Disable actions</button>
+      <div data-testid="async-events">{events.join(' ')}</div>
+    </>
+  );
+}
+
 export default function MenuFixture() {
   const retained = useRef<NativeRef | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -186,6 +223,7 @@ export default function MenuFixture() {
       >
         <Text>Sort options</Text>
       </MenuView>
+      <AsyncFixture />
       <dialog ref={dialog} dir="rtl">
         <button onClick={() => setDisabled(!disabled)}>Toggle disabled</button>
         <button onClick={() => setHold(!hold)}>Toggle long press</button>

@@ -26,6 +26,7 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 @property (nonatomic) CGPoint menuOffset;
 @property (nonatomic) MenuViewMenuAlignment alignment;
 @property (nonatomic, copy) void (^visibilityChanged)(BOOL);
+@property (nonatomic, strong) UIContextMenuConfiguration *dismissingConfiguration;
 @end
 
 @implementation RNMenusButton
@@ -49,6 +50,12 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration
     animator:(id<UIContextMenuInteractionAnimating>)animator
 {
+    // A quick reopen can interrupt the previous dismissal. Deliver the close
+    // before opening again so its completion cannot cancel a new request.
+    if (self.dismissingConfiguration) {
+        self.dismissingConfiguration = nil;
+        self.visibilityChanged(NO);
+    }
     [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
     self.visibilityChanged(YES);
 }
@@ -60,7 +67,12 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     [super contextMenuInteraction:interaction willEndForConfiguration:configuration animator:animator];
     void (^notify)(BOOL) = self.visibilityChanged;
     if (animator) {
-        [animator addCompletion:^{ notify(NO); }];
+        self.dismissingConfiguration = configuration;
+        [animator addCompletion:^{
+            if (self.dismissingConfiguration != configuration) return;
+            self.dismissingConfiguration = nil;
+            notify(NO);
+        }];
     } else {
         notify(NO);
     }

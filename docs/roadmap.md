@@ -43,3 +43,11 @@ In the [60-folder picker](../example/src/App.tsx), tap **Search folders**, enter
 Run `yarn prepare && yarn test:types` to check the package declarations that apps import. The [consumer fixture](../e2e/consumer/menu.tsx) exercises the original single-select picker and a menu with newer options. Both must compile with standard and strict React Native types. Keep the standard check's `skipLibCheck` disabled so an invalid import in a generated declaration fails CI.
 
 In the [example app](../example/README.md), turn on **Use 1,000 folders** under **Long menus**. Open **Search folders**, type **folder** one letter at a time, then narrow the query to **folder 999**. While every title matches, unchanged rows should not render again on each keystroke. Check that clearing the query restores the list, that selection updates appear immediately and that keyboard users can reach the last result.
+
+## Async menu items
+
+Open [Assign to](../README.md#async-menu-items) on iOS, Android and web. The menu fetches JSONPlaceholder users on each open. Select a person, reopen and verify the checkmark. Search by name and select another person without starting a second request.
+
+The [browser tests](../e2e/async.web.ts) control the responses so CI can check loading, empty results, retry and out-of-order delivery without depending on the public service. Dismiss during loading and reopen. Only the new response should populate the menu.
+
+On iOS, try a loader that returns `Promise.resolve([])`. Dismiss and reopen before the previous dismissal animation finishes. Each open should settle on the empty message. On Android, check that keyboard focus moves from the loading state to the first enabled action.

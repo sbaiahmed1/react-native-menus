@@ -19,6 +19,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#tap-and-hold">Tap and hold</a> ·
   <a href="#inbox-filters">Inbox filters</a> ·
+  <a href="#async-menu-items">Async menu items</a> ·
   <a href="#api-reference">API</a> ·
   <a href="#accessibility-and-testing">Accessibility</a> ·
   <a href="example/README.md#running">Example app</a>
@@ -304,9 +305,53 @@ Pass `true` for the default labels or supply a `MenuSearchOptions` object. The d
 
 If the trigger is inside a React Native `ScrollView` or `FlatList`, set `keyboardShouldPersistTaps="handled"` on the containing list so a single tap selects a result while the keyboard is open.
 
+## Async menu items
+
+Pass `loadMenuItems` to fetch the choices when the menu opens on iOS, Android or web. The [example app](example/src/App.tsx) loads people from [JSONPlaceholder](https://jsonplaceholder.typicode.com/users) and keeps the selected person in React state.
+
+```tsx
+import { useState } from 'react';
+import { Text } from 'react-native';
+import { MenuView, type MenuItem, type MenuSelectEvent } from 'react-native-menus';
+
+async function loadPeople(signal: AbortSignal): Promise<MenuItem[]> {
+  const response = await fetch('https://jsonplaceholder.typicode.com/users', { signal });
+  if (!response.ok) throw new Error('Could not load people');
+  const users: { id: number; name: string; email: string }[] = await response.json();
+  return users.map(({ id, name, email }) => ({
+    identifier: String(id),
+    title: name,
+    subtitle: email,
+    role: 'radio',
+  }));
+}
+
+export function AssigneePicker() {
+  const [person, setPerson] = useState<MenuSelectEvent>();
+  return (
+    <MenuView
+      loadMenuItems={loadPeople}
+      asyncOptions={{ loadingText: 'Loading people…', emptyText: 'No people available' }}
+      searchable={{ label: 'Search people' }}
+      selectedIdentifier={person?.identifier}
+      onMenuSelect={({ nativeEvent }) => setPerson(nativeEvent)}
+    >
+      <Text>{person?.title ?? 'Assign to'}</Text>
+    </MenuView>
+  );
+}
+```
+
+- Each open starts a fresh request. The loader takes precedence over `menuItems`. Adding a loader while the menu is open starts a request. Removing it restores the static items.
+- Forward the signal to `fetch` so closing, disabling or unmounting the menu, or removing the loader, cancels pending work. Late responses are ignored even if the loader ignores the signal.
+- Return a tree of [menu items](#menuitem) with stable identifiers. [Search](#touch-search) filters the loaded choices locally. Opening search or changing a checkmark keeps the current results.
+- An empty array shows a disabled message. Throw or reject to show an error. **Retry** loads again in the same menu on iOS 16+, Android and web. On earlier iOS versions, dismiss and reopen to retry. Status messages and retries never fire `onMenuSelect`.
+
+Customize the messages with `asyncOptions` (`MenuAsyncOptions`). The defaults are `loadingText` (“Loading…”), `emptyText` (“No items”), `errorText` (“Could not load items”) and `retryLabel` (“Retry”).
+
 ## Platform capabilities
 
-Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsSearch`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
+Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsSearch`, `supportsAsyncMenuItems`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
 
 ```tsx
 import { useRef } from 'react';
@@ -337,6 +382,8 @@ export function Actions() {
 | --- | --- |
 | `children` | React content that serves as the trigger. Put custom layout and styling here. |
 | `menuItems` | Readonly array of [menu items](#menuitem). Defaults to `[]`. |
+| `loadMenuItems` | Optional `(signal: AbortSignal) => Promise<readonly MenuItem[]>` for [async menu items](#async-menu-items). Runs on open and retry. |
+| `asyncOptions` | Optional `MenuAsyncOptions` labels for loading, empty results, errors and retry. |
 | `searchable` | Add [touch search](#touch-search) with `true` or a `MenuSearchOptions` object. Defaults to `false`. |
 | `selectedIdentifier` | String ID of the checked item. |
 | `selectedIdentifiers` | Readonly array of checked IDs. Takes precedence over `selectedIdentifier`, even when empty. |
