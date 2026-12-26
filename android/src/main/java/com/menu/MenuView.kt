@@ -443,8 +443,8 @@ class MenuView(context: Context) : FrameLayout(context) {
         mixedItems = mixed
         checkedItems = checked
         if (itemsChanged) {
-            // A disabled loading message cannot hold focus. Move keyboard
-            // and TalkBack focus to its replacement even at the same level.
+            // TalkBack also needs the replacement for a disabled status row
+            // (e.g. loading to empty). Only enabled rows get keyboard focus.
             val wasDisabled = content != null && currentItems().none { !it.disabled && !it.isSection }
             menuItems = roots
             flatItems = flat
@@ -459,7 +459,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             }
             if (roots.isEmpty()) close() else refreshLevel(
                 preserveScroll = path.size == previous.size,
-                focusNewRows = wasDisabled && currentItems().any { !it.disabled && !it.isSection }
+                focusNewRows = wasDisabled
             )
         } else {
             // Updating checkmarks in place keeps scroll position and accessibility focus.
