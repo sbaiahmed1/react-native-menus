@@ -161,6 +161,58 @@ function Preferences() {
   );
 }
 
+async function loadPeople(signal: AbortSignal): Promise<MenuItem[]> {
+  const response = await fetch('https://jsonplaceholder.typicode.com/users', {
+    signal,
+  });
+  if (!response.ok)
+    throw new Error(`Could not load users (${response.status})`);
+  const users: { id: number; name: string; email: string }[] =
+    await response.json();
+  return users.map(({ id, name, email }) => ({
+    identifier: String(id),
+    title: name,
+    subtitle: email,
+    role: 'radio',
+  }));
+}
+
+function AssigneePicker() {
+  const [person, setPerson] = useState<MenuSelectEvent>();
+  const initials = person?.title
+    .split(' ')
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('');
+  return (
+    <MenuView
+      testID="assignee-picker"
+      accessibilityLabel={`Assign to, ${person?.title ?? 'Unassigned'}`}
+      title="Assign to"
+      loadMenuItems={loadPeople}
+      asyncOptions={{
+        loadingText: 'Loading people…',
+        emptyText: 'No people available',
+        errorText: 'Could not load people',
+      }}
+      searchable={{ label: 'Search people' }}
+      selectedIdentifier={person?.identifier}
+      onMenuSelect={({ nativeEvent }) => setPerson(nativeEvent)}
+    >
+      <View style={[styles.card, styles.row]}>
+        <View style={styles.avatar}>
+          <Text style={styles.initials}>{initials ?? '+'}</Text>
+        </View>
+        <View style={styles.assignee}>
+          <Text style={styles.person}>{person?.title ?? 'Assign to'}</Text>
+          <Text style={styles.source}>Loads people from JSONPlaceholder</Text>
+        </View>
+        <View style={styles.chevron} />
+      </View>
+    </MenuView>
+  );
+}
+
 function InteractionExample() {
   const [tooltip, setTooltip] = useState(false);
   const [longPress, setLongPress] = useState(true);
@@ -363,6 +415,10 @@ export default function App() {
         </View>
         <AdvancedMenu />
         <Text accessibilityRole="header" style={styles.heading}>
+          Async menu items
+        </Text>
+        <AssigneePicker />
+        <Text accessibilityRole="header" style={styles.heading}>
           Tap to read, hold for actions
         </Text>
         <Inbox />
@@ -466,6 +522,18 @@ const styles = StyleSheet.create({
   },
   symbol: { fontSize: 21, fontWeight: '700' },
   label: { fontSize: 16, fontWeight: '600', color: '#18213A', flex: 1 },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#D5F6ED',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initials: { color: '#096854', fontWeight: '700', fontSize: 17 },
+  assignee: { flex: 1, gap: 3, paddingVertical: 6 },
+  person: { fontSize: 16, fontWeight: '600', color: '#18213A' },
+  source: { fontSize: 13, color: '#59667F' },
   value: { color: '#59667F', fontSize: 16, flexShrink: 1 },
   chevron: {
     height: 8,

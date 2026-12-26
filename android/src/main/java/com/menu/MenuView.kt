@@ -443,6 +443,9 @@ class MenuView(context: Context) : FrameLayout(context) {
         mixedItems = mixed
         checkedItems = checked
         if (itemsChanged) {
+            // A disabled loading message cannot hold focus. Move keyboard
+            // and TalkBack focus to its replacement even at the same level.
+            val wasDisabled = content != null && currentItems().none { !it.disabled && !it.isSection }
             menuItems = roots
             flatItems = flat
             // Preserve a valid submenu path when the app replaces its items.
@@ -454,7 +457,7 @@ class MenuView(context: Context) : FrameLayout(context) {
                 } ?: break
                 path.add(next)
             }
-            if (roots.isEmpty()) close() else refreshLevel(preserveScroll = path.size == previous.size)
+            if (roots.isEmpty()) close() else refreshLevel(preserveScroll = !wasDisabled && path.size == previous.size)
         } else {
             // Updating checkmarks in place keeps scroll position and accessibility focus.
             updateChecks()
@@ -539,7 +542,7 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun refreshLevel(preserveScroll: Boolean = false) {
         val host = content ?: return
         typedPrefix = ""
-        val keyboard = host.hasFocus() && !host.isInTouchMode
+        val keyboard = (host.hasFocus() || !preserveScroll) && !host.isInTouchMode
         val previousTarget = if (preserveScroll && keyboard) host.findFocus()?.tag else null
         // A second prop transaction can replace a new scroll view before its first layout.
         pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0

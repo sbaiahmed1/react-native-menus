@@ -5,11 +5,14 @@ Try the menus in a browser or an [Expo](https://docs.expo.dev/) development buil
 - **[Inbox filters](src/AdvancedMenu.tsx)** — Select Pinned and Unread together. Under Sort, switch from Date to Name and select Name again. Only Name should be checked. Go back and tap Done. Reopen to verify both filters and the sort order persisted.
 - **[Inline sections](../README.md#inline-sections)** — In Inbox filters, open Labels and select Urgent or Low directly under Priority. On web and Android, press Down from Personal to skip disabled Shared and the Priority heading. Try both tooltip and dialog on Android.
 - **[Tap to read, hold for actions](src/Inbox.tsx)** — Tap Maya’s message to read it. Hold it and select Reply. The counters should show one read, one menu and one action. Hold Sam’s message and dismiss the menu to check that the read count stays at one. On Android, Maya’s row opens a dialog and Sam’s opens a tooltip.
+- **[Async menu items](../README.md#async-menu-items)** — Open **Assign to** with an internet connection to fetch people from [JSONPlaceholder](https://jsonplaceholder.typicode.com/users). Select Leanne Graham and reopen to check the selection. Choose **Search people**, type **ervin** and select Ervin Howell. To test a failure, open the menu offline, reconnect and tap **Retry** (reopen on iOS before 16).
 - **[Single selection](src/App.tsx)** — Change the sort order, priority, or menu theme. The Open and Close controls call the theme menu’s ref methods.
 - **[Keyboard typeahead](../README.md#keyboard-typeahead)** — Open **Move to** under **Long menus** on web or Android with a keyboard. Type **mar** to scroll to Marketing while Accounting stays selected. Press Enter to select Marketing. Reopen and press **m** repeatedly to cycle past the disabled Market Research folder.
 - **[Touch search](../README.md#touch-search)** — Open **Move to** and tap **Search folders**. Enter **market** to see a disabled Market Research alongside Marketing. Clear the query, type **notes** and tap Meeting Notes. Reopen search and cancel to check that the choice persists.
 - **Large menus** — Turn on **Use 1,000 folders**. Open **Move to**, tap **Search folders** and type **folder 999** to reach the last item. Switching lists resets the selection to the first folder.
 - **[Message actions](src/App.tsx)** — Hold the trigger, choose an action, and watch the event counters. Turn off Long press to compare tap behavior. Actions only update the demo.
+
+See the **Assign to** menu after selecting Ervin Howell on [iOS](../docs/async-menu-items/ios.png), [Android](../docs/async-menu-items/android.png) and [web](../docs/async-menu-items/web.png).
 
 See the **market** search results on [iOS](../docs/touch-search/ios.png), [Android](../docs/touch-search/android.png) and [web](../docs/touch-search/web.png).
 

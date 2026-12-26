@@ -4,6 +4,7 @@ import DefaultMenu, {
   asSFSymbol,
   getMenuCapabilities,
   type MenuItem,
+  type MenuAsyncOptions,
   type MenuSearchOptions,
   type MenuSelectEvent,
   type MenuViewProps,
@@ -29,6 +30,21 @@ const single: MenuViewProps = {
 };
 export const picker = <DefaultMenu ref={ref} {...single} />;
 ref.current?.open();
+
+const labels: MenuAsyncOptions = {
+  emptyText: 'No choices',
+  retryLabel: 'Reload',
+};
+export const dynamic = (
+  <MenuView
+    loadMenuItems={async (signal) => (signal.aborted ? [] : choices)}
+    asyncOptions={labels}
+    searchable
+  />
+);
+const missingId = async () => [{ title: 'Missing ID' }];
+// @ts-expect-error Loaded rows need an identifier, just like static rows.
+export const invalidLoader = <MenuView loadMenuItems={missingId} />;
 
 const items: readonly MenuItem[] = [
   { identifier: 'pinned', title: 'Pinned', role: 'checkbox' },

@@ -261,6 +261,14 @@ export function MenuPanel(props: PanelProps) {
     if (child && (!branch || !node.contains(child.node))) {
       setChild(null);
     }
+    // A menu containing only a loading message initially focuses the panel.
+    // Move to the first (or last for ArrowUp) enabled row once it arrives.
+    if (document.activeElement === node) {
+      const rows = node.querySelectorAll<HTMLButtonElement>(
+        'button:enabled:not([data-back])'
+      );
+      rows[fromEnd ? rows.length - 1 : 0]?.focus();
+    }
     // A removed or disabled button can drop focus onto the document. Nested
     // layout effects run first, so the deepest remaining panel gets priority.
     if (
@@ -275,7 +283,7 @@ export function MenuPanel(props: PanelProps) {
         ) ?? node
       ).focus();
     }
-  }, [items, child, branch]);
+  }, [items, child, branch, fromEnd]);
 
   function enter(item: MenuItem, node: HTMLElement) {
     if (item.disabled) return;

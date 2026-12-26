@@ -9,6 +9,7 @@ import React, {
 import type { MenuViewProps, NativeRef } from './index';
 import { searchAction, searchRows } from './menuSearch';
 import { SearchPanel } from './SearchPanel';
+import { useAsyncMenuItems } from './useAsyncMenuItems';
 
 export interface MenuSearchOptions {
   /** Menu action title, search field label and placeholder. */
@@ -25,7 +26,10 @@ export interface SearchDialogProps {
   children: React.ReactNode;
 }
 
-type MenuProps = Omit<MenuViewProps, 'searchable'>;
+type MenuProps = Omit<
+  MenuViewProps,
+  'searchable' | 'loadMenuItems' | 'asyncOptions'
+>;
 type CloseEvent = Parameters<NonNullable<MenuProps['onMenuClose']>>[0];
 
 export function withMenuSearch(
@@ -33,7 +37,8 @@ export function withMenuSearch(
   Dialog: React.ComponentType<SearchDialogProps>
 ) {
   const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
-    ({ searchable, ...props }, ref) => {
+    (menuViewProps, ref) => {
+      const { searchable, ...props } = useAsyncMenuItems(menuViewProps);
       const { menuItems, onMenuClose, onMenuSelect } = props;
       const options =
         searchable && typeof searchable === 'object' ? searchable : {};
