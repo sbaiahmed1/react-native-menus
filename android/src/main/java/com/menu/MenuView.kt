@@ -545,16 +545,17 @@ class MenuView(context: Context) : FrameLayout(context) {
     private fun refreshLevel(preserveScroll: Boolean = false, focusNewRows: Boolean = false) {
         val host = content ?: return
         typedPrefix = ""
-        val focusFirst = !preserveScroll || focusNewRows
-        val keyboard = (host.hasFocus() || focusFirst) && !host.isInTouchMode
-        val previousTarget = if (!focusFirst && keyboard) host.findFocus()?.tag else null
+        val needsFocus = !preserveScroll || focusNewRows
+        val keyboard = (host.hasFocus() || needsFocus) && !host.isInTouchMode
+        // Back can hold keyboard focus even when all items are disabled.
+        val previousTarget = if (preserveScroll && keyboard) host.findFocus()?.tag else null
         // A second prop transaction can replace a new scroll view before its first layout.
         pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0
         rowUpdates.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
         anchoredMenu?.let { positionPopup(it, host) }
-        if (host.isAttachedToWindow && (keyboard || focusFirst)) {
+        if (host.isAttachedToWindow && (keyboard || needsFocus)) {
             focusMenuAction(host, keyboard, previousTarget)
         }
     }

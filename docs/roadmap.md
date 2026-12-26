@@ -53,3 +53,5 @@ The [browser tests](../e2e/async.web.ts) control the responses so CI can check l
 On iOS, try a loader that returns `Promise.resolve([])`. Dismiss and reopen before the previous dismissal animation finishes. Each open should settle on the empty message.
 
 On Android, use a loader that returns an empty list after two seconds. With TalkBack on, check that accessibility focus moves from **Loading…** to **No items**. Neither message should receive keyboard focus. Return a list of choices and verify that the first enabled action gets keyboard focus.
+
+For a static Android submenu with only disabled items, focus **Back** with a keyboard and update a row's title. Press Enter to verify that **Back** still returns to the parent menu.
