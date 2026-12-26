@@ -1,5 +1,35 @@
-import { statusItems } from '../useAsyncMenuItems';
-import { flattenMenuItems } from '../menuItems';
+import { asyncSelectionLabel, statusItems } from '../useAsyncMenuItems';
+import { flattenMenuItems, type MenuItem } from '../menuItems';
+
+describe('async trigger label between opens', () => {
+  const people: MenuItem[] = [
+    {
+      identifier: 'people',
+      title: 'People',
+      children: [
+        { identifier: 'a', title: 'Alpha', accessibilityLabel: 'First' },
+        { identifier: 'b', title: 'Bravo' },
+      ],
+    },
+  ];
+
+  it('uses the current checked leaf from the last response', () => {
+    expect(asyncSelectionLabel(people, undefined, 'a')).toBe('First');
+    expect(asyncSelectionLabel(people, ['b'], 'a')).toBe('Bravo');
+    expect(asyncSelectionLabel(people, [], 'a')).toBeUndefined();
+    expect(asyncSelectionLabel(people, ['a', 'b'])).toBeUndefined();
+    expect(asyncSelectionLabel([], ['a'])).toBeUndefined();
+  });
+
+  it('honors explicit item states and ignores action identifiers', () => {
+    const items: MenuItem[] = [
+      { identifier: 'a', title: 'Alpha', state: 'off' },
+      { identifier: 'b', title: 'Bravo', state: 'on' },
+      { identifier: 'retry', title: 'Retry', role: 'action' },
+    ];
+    expect(asyncSelectionLabel(items, ['a', 'retry'])).toBe('Bravo');
+  });
+});
 
 describe('async menu rows', () => {
   it('replaces loading with a distinct disabled row for an empty list', () => {

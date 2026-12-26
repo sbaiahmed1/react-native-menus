@@ -27,6 +27,21 @@ test('controlled selection, refs and focus restoration', async ({ page }) => {
   ).toBeFocused();
 });
 
+test('rerendering a focused panel keeps its submenu open', async ({ page }) => {
+  await page.goto('/?fixture');
+  await page.getByRole('button', { name: 'Sort options' }).click();
+  const panel = page.getByRole('menu', { name: 'Sort options' });
+  await panel.getByText('Group', { exact: true }).click();
+  const submenu = page.getByRole('menu', { name: 'Group' });
+  await expect(submenu).toBeVisible();
+  await panel.getByText('Sort', { exact: true }).click();
+  await expect(panel).toBeFocused();
+  // Rerender the fixture's inline items without moving focus outside the menu.
+  await page.getByText('Toggle search').dispatchEvent('click');
+  await expect(panel).toBeFocused();
+  await expect(submenu).toBeVisible();
+});
+
 test('typeahead scrolls to the matching enabled folder without selecting it', async ({
   page,
 }) => {

@@ -154,6 +154,7 @@ function panelContent(
     options.selectedIdentifier !== undefined ||
     options.selectedIdentifiers !== undefined;
   let reserveIndicator = false;
+  let hasEnabledRows = false;
 
   function rows(level: readonly MenuItem[]): PanelRow[] {
     const resolved = resolveLevel(level);
@@ -169,11 +170,12 @@ function panelContent(
         if (!section && (controlled || item.state !== undefined))
           reserveIndicator = true;
       } else if (role !== 'action') reserveIndicator = true;
+      if (!item.disabled && !section) hasEnabledRows = true;
       return { item, role, indicatorRole, checked, mixed, section };
     });
   }
   const content = rows(items);
-  return { content, submenus, reserveIndicator };
+  return { content, submenus, reserveIndicator, hasEnabledRows };
 }
 
 export function MenuPanel(props: PanelProps) {
@@ -197,7 +199,7 @@ export function MenuPanel(props: PanelProps) {
     null
   );
   const [active, setActive] = useState<string>();
-  const { content, submenus, reserveIndicator } = React.useMemo(
+  const { content, submenus, reserveIndicator, hasEnabledRows } = React.useMemo(
     () => panelContent(items, resolveLevel, options),
     [items, resolveLevel, options]
   );
@@ -254,20 +256,23 @@ export function MenuPanel(props: PanelProps) {
     }
   }, [anchor, fromEnd, reduceMotion]);
 
+  // A loading message leaves focus on the panel. Transfer it only when
+  // actions first become available, never on a refresh of enabled rows.
+  useLayoutEffect(() => {
+    const node = panel.current!;
+    if (!hasEnabledRows || document.activeElement !== node) return;
+    const rows = node.querySelectorAll<HTMLButtonElement>(
+      'button:enabled:not([data-back])'
+    );
+    rows[fromEnd ? rows.length - 1 : 0]?.focus();
+  }, [hasEnabledRows, fromEnd]);
+
   useLayoutEffect(() => {
     const node = panel.current!;
     // React keys preserve the anchor across selection-only changes. Discard
     // the stored element as soon as the branch ceases to be usable.
     if (child && (!branch || !node.contains(child.node))) {
       setChild(null);
-    }
-    // A menu containing only a loading message initially focuses the panel.
-    // Move to the first (or last for ArrowUp) enabled row once it arrives.
-    if (document.activeElement === node) {
-      const rows = node.querySelectorAll<HTMLButtonElement>(
-        'button:enabled:not([data-back])'
-      );
-      rows[fromEnd ? rows.length - 1 : 0]?.focus();
     }
     // A removed or disabled button can drop focus onto the document. Nested
     // layout effects run first, so the deepest remaining panel gets priority.
@@ -283,7 +288,7 @@ export function MenuPanel(props: PanelProps) {
         ) ?? node
       ).focus();
     }
-  }, [items, child, branch, fromEnd]);
+  }, [items, child, branch]);
 
   function enter(item: MenuItem, node: HTMLElement) {
     if (item.disabled) return;

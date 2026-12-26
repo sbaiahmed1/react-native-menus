@@ -31,6 +31,11 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 
 @implementation RNMenusButton
 
+- (void)notifyVisibility:(BOOL)visible
+{
+    if (self.visibilityChanged) self.visibilityChanged(visible);
+}
+
 - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)configuration
 {
     if (self.alignment == MenuViewMenuAlignment::Auto) {
@@ -54,10 +59,10 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     // before opening again so its completion cannot cancel a new request.
     if (self.dismissingConfiguration) {
         self.dismissingConfiguration = nil;
-        self.visibilityChanged(NO);
+        [self notifyVisibility:NO];
     }
     [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
-    self.visibilityChanged(YES);
+    [self notifyVisibility:YES];
 }
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
@@ -65,16 +70,15 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     animator:(id<UIContextMenuInteractionAnimating>)animator
 {
     [super contextMenuInteraction:interaction willEndForConfiguration:configuration animator:animator];
-    void (^notify)(BOOL) = self.visibilityChanged;
     if (animator) {
         self.dismissingConfiguration = configuration;
         [animator addCompletion:^{
             if (self.dismissingConfiguration != configuration) return;
             self.dismissingConfiguration = nil;
-            notify(NO);
+            [self notifyVisibility:NO];
         }];
     } else {
-        notify(NO);
+        [self notifyVisibility:NO];
     }
 }
 
@@ -240,10 +244,12 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 - (void)cleanupMenuButton
 {
     if (_menuButton) {
-        // Dismiss any menu still on screen so it doesn't outlive the view that owns it
-        [self close];
-        _menuVisible = NO;
+        // A replacement trigger can open before this button's dismissal
+        // completes. Close its session once and retire its callbacks now.
+        _menuButton.visibilityChanged = nil;
         _pendingMenu = nil;
+        if (_menuVisible) [self menuVisibilityChanged:NO];
+        [self close];
         [_menuButton removeFromSuperview];
         // Clear the menu to prevent any lingering references
         _menuButton.menu = nil;
