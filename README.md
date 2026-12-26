@@ -443,6 +443,8 @@ Pass a `useRef<NativeRef>(null)` to `MenuView`. Call `ref.current?.open()` to pr
 
 The trigger is a single button for VoiceOver and TalkBack. Set `accessibilityLabel` explicitly when the trigger combines several pieces of information. Otherwise the trigger uses the label or title of the sole checked leaf, including one set with `state="on"`. With zero or multiple checked items, it falls back to the menu title and then the trigger’s text.
 
+Between opens, an async trigger uses the last successful response to look up the current selection. If a preselected item needs a spoken name before the first load, pass `accessibilityLabel` explicitly.
+
 With `onPrimaryPress` in long-press mode, name the row for its primary action. Screen reader activation runs that action. TalkBack exposes long-click and expand actions for the menu. VoiceOver users can double-tap and hold, or choose **Open menu** from the Actions rotor when [programmatic opening](#programmatic-control) is available. On web, use Shift+F10, Arrow Up or Arrow Down for the menu. Use `menuAccessibilityHint` to customize the menu instructions.
 
 On iOS, a checkbox or radio button's selection guidance precedes any custom `accessibilityHint`. On web, if `state` overrides would leave multiple radio buttons checked, rows without an explicit `role` are announced as checkboxes. All checkmarks are preserved.

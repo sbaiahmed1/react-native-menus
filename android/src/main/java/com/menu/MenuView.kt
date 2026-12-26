@@ -457,7 +457,10 @@ class MenuView(context: Context) : FrameLayout(context) {
                 } ?: break
                 path.add(next)
             }
-            if (roots.isEmpty()) close() else refreshLevel(preserveScroll = !wasDisabled && path.size == previous.size)
+            if (roots.isEmpty()) close() else refreshLevel(
+                preserveScroll = path.size == previous.size,
+                focusNewRows = wasDisabled && currentItems().any { !it.disabled && !it.isSection }
+            )
         } else {
             // Updating checkmarks in place keeps scroll position and accessibility focus.
             updateChecks()
@@ -539,18 +542,19 @@ class MenuView(context: Context) : FrameLayout(context) {
         return !searchSpace
     }
 
-    private fun refreshLevel(preserveScroll: Boolean = false) {
+    private fun refreshLevel(preserveScroll: Boolean = false, focusNewRows: Boolean = false) {
         val host = content ?: return
         typedPrefix = ""
-        val keyboard = (host.hasFocus() || !preserveScroll) && !host.isInTouchMode
-        val previousTarget = if (preserveScroll && keyboard) host.findFocus()?.tag else null
+        val focusFirst = !preserveScroll || focusNewRows
+        val keyboard = (host.hasFocus() || focusFirst) && !host.isInTouchMode
+        val previousTarget = if (!focusFirst && keyboard) host.findFocus()?.tag else null
         // A second prop transaction can replace a new scroll view before its first layout.
         pendingScrollY = if (preserveScroll) maxOf(pendingScrollY, host.getChildAt(0)?.scrollY ?: 0) else 0
         rowUpdates.clear()
         host.removeAllViews()
         host.addView(createModalMenuView())
         anchoredMenu?.let { positionPopup(it, host) }
-        if (host.isAttachedToWindow && (keyboard || !preserveScroll)) {
+        if (host.isAttachedToWindow && (keyboard || focusFirst)) {
             focusMenuAction(host, keyboard, previousTarget)
         }
     }
@@ -593,6 +597,9 @@ class MenuView(context: Context) : FrameLayout(context) {
         if (disabled || menuItems.isEmpty() || isMenuShowing()) {
             return
         }
+        // Dialog posts its dismissal listener. A synchronous close/open pair
+        // must finish the old session before the new one starts loading.
+        currentDialog?.let { dialogDismissed(it) }
 
         // A platform PopupMenu always dismisses on click. Use our native rows
         // for persistent actions, nested levels, and custom checked indicators.
@@ -823,16 +830,16 @@ class MenuView(context: Context) : FrameLayout(context) {
                 dialogView.accessibilityPaneTitle = menuName
             }
 
-            // Clear reference when dialog is dismissed
-            setOnDismissListener {
-                currentDialog = null
-                menuDismissed()
-            }
+            setOnDismissListener { dialogDismissed(this) }
         }
 
         currentDialog?.show()
+    }
 
-
+    private fun dialogDismissed(dialog: Dialog) {
+        if (currentDialog !== dialog) return
+        currentDialog = null
+        menuDismissed()
     }
 
     /**
@@ -841,7 +848,9 @@ class MenuView(context: Context) : FrameLayout(context) {
      */
     private fun returnAccessibilityFocusToTrigger() {
         post {
-            performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            if (!isMenuShowing()) {
+                performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            }
         }
     }
 

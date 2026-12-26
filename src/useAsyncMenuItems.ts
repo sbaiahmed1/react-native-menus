@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { getMenuCapabilities } from './capabilities';
 import type { MenuItem, MenuViewProps } from './index';
+import { flattenMenuItems, soleCheckedItem } from './menuItems';
 
 export interface MenuAsyncOptions {
   loadingText?: string;
@@ -11,6 +13,17 @@ export interface MenuAsyncOptions {
 
 type Status = 'loading' | 'empty' | 'error';
 type Props = Omit<MenuViewProps, 'loadMenuItems' | 'asyncOptions'>;
+
+export function asyncSelectionLabel(
+  items: readonly MenuItem[],
+  selectedIdentifiers?: readonly string[],
+  selectedIdentifier?: string
+) {
+  const selected = soleCheckedItem(
+    flattenMenuItems(items, selectedIdentifiers, false, selectedIdentifier)
+  );
+  return selected?.accessibilityLabel || selected?.title || undefined;
+}
 
 export function statusItems(
   status: Status,
@@ -52,10 +65,12 @@ export function useAsyncMenuItems({
   asyncOptions,
   ...props
 }: MenuViewProps): Props {
-  const [result, setResult] = useState<readonly MenuItem[] | Status>('loading');
+  const [items, setItems] = useState<readonly MenuItem[]>();
+  const [status, setStatus] = useState<Status | undefined>('loading');
   const request = useRef<AbortController | null>(null);
   const source = useRef<'closed' | 'static' | 'async'>('closed');
-  const enabled = !!loadMenuItems && !props.disabled;
+  const hasLoader = !!loadMenuItems;
+  const enabled = hasLoader && !props.disabled;
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -64,12 +79,14 @@ export function useAsyncMenuItems({
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setResult('loading');
+    setStatus('loading');
     try {
-      const items = await loadMenuItems(controller.signal);
-      if (!controller.signal.aborted) setResult(items.length ? items : 'empty');
+      const loaded = await loadMenuItems(controller.signal);
+      if (controller.signal.aborted) return;
+      setItems(loaded);
+      setStatus(loaded.length ? undefined : 'empty');
     } catch {
-      if (!controller.signal.aborted) setResult('error');
+      if (!controller.signal.aborted) setStatus('error');
     } finally {
       if (request.current === controller) request.current = null;
     }
@@ -78,22 +95,43 @@ export function useAsyncMenuItems({
   const reset = useCallback(() => {
     request.current?.abort();
     request.current = null;
-    setResult('loading');
+    // The browser derives the trigger's name from its children.
+    if (Platform.OS === 'web') setItems(undefined);
+    setStatus('loading');
   }, []);
 
   // Changing the source of a visible menu doesn't fire another open event.
   // An inline loader recreated by a parent render is still the same source.
   useEffect(() => {
+    if (!hasLoader && items) setItems(undefined);
     if (source.current === 'closed') return;
     const next = enabled ? 'async' : 'static';
     if (source.current === next) return;
     source.current = next;
     if (enabled) load();
     else reset();
-  }, [enabled, load, reset]);
+  }, [hasLoader, items, enabled, load, reset]);
+
+  // Native triggers normally derive their name from the visible tree. While
+  // it contains only status rows, resolve the current selection against the
+  // last successful response without making those rows available to open.
+  const { accessibilityLabel, selectedIdentifiers, selectedIdentifier } = props;
+  const needsLabel =
+    Platform.OS !== 'web' &&
+    hasLoader &&
+    !accessibilityLabel &&
+    (!enabled || !!status);
+  const label = useMemo(
+    () =>
+      needsLabel && items
+        ? asyncSelectionLabel(items, selectedIdentifiers, selectedIdentifier)
+        : undefined,
+    [needsLabel, items, selectedIdentifiers, selectedIdentifier]
+  );
 
   const menu: Props = {
     ...props,
+    accessibilityLabel: label ?? accessibilityLabel,
     onMenuOpen(event) {
       source.current = enabled ? 'async' : 'static';
       if (enabled) load();
@@ -108,13 +146,13 @@ export function useAsyncMenuItems({
   if (!loadMenuItems) return menu;
   // An empty tree also dismisses Android's already-open native surface.
   if (!enabled) return { ...menu, menuItems: [] };
-  if (typeof result !== 'string') return { ...menu, menuItems: result };
+  if (!status) return { ...menu, menuItems: items };
   return {
     ...menu,
-    menuItems: statusItems(result, asyncOptions),
+    menuItems: statusItems(status, asyncOptions),
     searchable: false,
     onMenuSelect(event) {
-      if (result === 'error' && event.nativeEvent.identifier === 'menu-retry') {
+      if (status === 'error' && event.nativeEvent.identifier === 'menu-retry') {
         load();
       }
     },

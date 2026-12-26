@@ -11,13 +11,16 @@ export interface MenuItem
 }
 
 // The native trigger label follows the effective selection, including item overrides.
+export function soleCheckedItem(items: readonly NativeMenuItem[]) {
+  const checked = items.filter((item) => item.checked);
+  return checked.length === 1 ? checked[0] : undefined;
+}
+
 export function selectionProps(
   items: readonly NativeMenuItem[],
   multiple: boolean
 ) {
-  const checked = items.filter((item) => item.checked);
-  const selectedIdentifier =
-    checked.length === 1 ? checked[0]?.identifier : undefined;
+  const selectedIdentifier = soleCheckedItem(items)?.identifier;
   return {
     multiple,
     hasSelectedIdentifier: selectedIdentifier !== undefined,
