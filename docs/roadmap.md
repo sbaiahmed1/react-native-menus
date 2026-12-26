@@ -50,4 +50,6 @@ Open [Assign to](../README.md#async-menu-items) on iOS, Android and web. The men
 
 The [browser tests](../e2e/async.web.ts) control the responses so CI can check loading, empty results, retry and out-of-order delivery without depending on the public service. Dismiss during loading and reopen. Only the new response should populate the menu.
 
-On iOS, try a loader that returns `Promise.resolve([])`. Dismiss and reopen before the previous dismissal animation finishes. Each open should settle on the empty message. On Android, check that keyboard focus moves from the loading state to the first enabled action.
+On iOS, try a loader that returns `Promise.resolve([])`. Dismiss and reopen before the previous dismissal animation finishes. Each open should settle on the empty message.
+
+On Android, use a loader that returns an empty list after two seconds. With TalkBack on, check that accessibility focus moves from **Loading…** to **No items**. Neither message should receive keyboard focus. Return a list of choices and verify that the first enabled action gets keyboard focus.
