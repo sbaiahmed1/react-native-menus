@@ -3,6 +3,7 @@ import DefaultMenu, {
   MenuView,
   asSFSymbol,
   getMenuCapabilities,
+  type MenuCapabilities,
   type MenuItem,
   type MenuAsyncOptions,
   type MenuSearchOptions,
@@ -10,6 +11,31 @@ import DefaultMenu, {
   type MenuViewProps,
   type NativeRef,
 } from 'react-native-menus';
+
+// All eight 0.6.0 flags must remain sufficient and required.
+const originalFlags = {
+  supportsProgrammaticOpen: true,
+  supportsKeepOpenOnSelect: true,
+  supportsSubmenus: true,
+  supportsMixedState: true,
+  supportsCustomIcons: false,
+  supportsInlineSections: false,
+  supportsElementSize: false,
+  supportsHapticFeedback: false,
+};
+const legacyCapabilities: MenuCapabilities = originalFlags;
+export const requiredFlags: typeof originalFlags = legacyCapabilities;
+
+// Check the getter independently of MenuCapabilities so a missing flag fails.
+const currentCapabilities = getMenuCapabilities();
+export const completeFlags: typeof originalFlags & {
+  supportsImageIcons: boolean;
+  supportsKeyboardTypeahead: boolean;
+  supportsSearch: boolean;
+  supportsAsyncMenuItems: boolean;
+} = currentCapabilities;
+// @ts-expect-error The getter's flags remain read-only.
+currentCapabilities.supportsSearch = false;
 
 // Keep the original single-selection API usable without any new options.
 const choices = [

@@ -1,7 +1,26 @@
 import { Platform } from 'react-native';
 
+/** Objects created for 0.6.0 may omit flags added in later releases. */
+export type MenuCapabilities = Readonly<{
+  supportsProgrammaticOpen: boolean;
+  supportsKeepOpenOnSelect: boolean;
+  supportsSubmenus: boolean;
+  supportsMixedState: boolean;
+  supportsCustomIcons: boolean;
+  supportsInlineSections: boolean;
+  supportsElementSize: boolean;
+  supportsHapticFeedback: boolean;
+  supportsImageIcons?: boolean;
+  supportsKeyboardTypeahead?: boolean;
+  supportsSearch?: boolean;
+  supportsAsyncMenuItems?: boolean;
+}>;
+
 /** Feature availability by OS, independent of user settings or hardware. */
-export function capabilitiesFor(os: string, version: string | number) {
+export function capabilitiesFor(
+  os: string,
+  version: string | number
+): Required<MenuCapabilities> {
   const ios = os === 'ios';
   const android = os === 'android';
   const web = os === 'web';
@@ -21,11 +40,10 @@ export function capabilitiesFor(os: string, version: string | number) {
     supportsAsyncMenuItems: web || supported,
     supportsElementSize: ios && major >= 16,
     supportsHapticFeedback: supported,
-  } as const;
+  };
 }
 
-export type MenuCapabilities = ReturnType<typeof capabilitiesFor>;
-
-export function getMenuCapabilities(): MenuCapabilities {
+/** Returns a boolean for every capability, including newer flags. */
+export function getMenuCapabilities(): Required<MenuCapabilities> {
   return capabilitiesFor(Platform.OS, Platform.Version);
 }
