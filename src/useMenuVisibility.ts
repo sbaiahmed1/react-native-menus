@@ -8,6 +8,8 @@ import {
 import type { MenuViewProps, NativeRef } from './index';
 import { getMenuCapabilities } from './capabilities';
 
+const COMMAND_TIMEOUT_MS = 1000;
+
 // Track the whole session, including the hand-off from the menu to Search.
 // Native controls report touch opens and system dismissals after presentation.
 export function useMenuVisibility(
@@ -26,13 +28,25 @@ export function useMenuVisibility(
       moving.current = undefined;
       return;
     }
-    // Let the first command finish before reversing it. UIKit can ignore
-    // dismissals sent before it has begun presenting the menu.
-    if (moving.current !== undefined || presented === desired) return;
-    if (desired && !getMenuCapabilities().supportsProgrammaticOpen) return;
-    moving.current = desired;
-    if (desired) commands.open();
-    else commands.close();
+    let timer: ReturnType<typeof setTimeout>;
+    function reconcile() {
+      moving.current = undefined;
+      if (presented === desired) return;
+      if (desired && !getMenuCapabilities().supportsProgrammaticOpen) return;
+      moving.current = desired;
+      timer = setTimeout(() => {
+        moving.current = undefined;
+      }, COMMAND_TIMEOUT_MS);
+      if (desired) commands.open();
+      else commands.close();
+    }
+
+    // Let UIKit finish presenting before reversing a command. A host that
+    // couldn't present may never acknowledge it, so bound the wait and
+    // reconcile any newer request once without polling an unavailable host.
+    if (moving.current === undefined) reconcile();
+    else timer = setTimeout(reconcile, COMMAND_TIMEOUT_MS);
+    return () => clearTimeout(timer);
   }, [controlled, desired, presented, commands]);
 
   // Consumers can retain this handle while parent state and callbacks change.
@@ -67,7 +81,7 @@ export function useMenuVisibility(
     // a newer prop change.
     const expected = moving.current;
     if (open === expected) moving.current = undefined;
-    if (controlled) setPresented(open);
+    setPresented(open);
     if (expected === undefined && open !== isOpen) onOpenChange?.(open);
   }
 

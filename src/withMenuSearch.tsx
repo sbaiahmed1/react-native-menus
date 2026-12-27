@@ -58,13 +58,16 @@ export function withMenuSearch(
   const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
     (menuViewProps, ref) => {
       const { isOpen, onOpenChange, ...input } = menuViewProps;
-      const { searchable, ...base } = useAsyncMenuItems(input);
+      const { searchable, showingStatus, ...base } = useAsyncMenuItems(input);
       const { menuItems, onMenuSelect } = base;
+      // The loader owns status and retry rows. Remote search can still run
+      // independently, even before there are any suggestions.
+      const suggestions = showingStatus ? undefined : menuItems;
       const options =
         searchable && typeof searchable === 'object' ? searchable : {};
       const label = options.label || 'Search';
       const enabled =
-        !!searchable && (!!menuItems?.length || !!options.onSearch);
+        !!searchable && (!!suggestions?.length || !!options.onSearch);
       const available = enabled && !base.disabled;
       const items = useMemo(() => {
         if (!enabled) return;
@@ -104,7 +107,11 @@ export function withMenuSearch(
           onMenuOpen: base.onMenuOpen,
           onMenuClose: base.onMenuClose,
         },
-        !base.disabled && !!(items ?? menuItems)?.length
+        !base.disabled &&
+          !!(items ?? menuItems)?.length &&
+          (Platform.OS !== 'ios' ||
+            isOpen === undefined ||
+            React.Children.toArray(base.children).length > 0)
       );
       const props: MenuProps = { ...base, ...visibility };
       if (Platform.OS === 'web' && isOpen !== undefined) {
@@ -174,12 +181,12 @@ export function withMenuSearch(
               Dialog={Dialog}
               options={options}
               label={label}
-              rows={searchRows(menuItems ?? [], props)}
+              rows={searchRows(suggestions ?? [], props)}
               selection={props}
               theme={props.themeVariant ?? undefined}
               onDismiss={requestDismiss}
               onSelect={({ identifier, title, keepOpenOnSelect }) => {
-                onMenuSelect?.({
+                input.onMenuSelect?.({
                   nativeEvent: { identifier, title },
                 } as Parameters<NonNullable<MenuProps['onMenuSelect']>>[0]);
                 if (!keepOpenOnSelect) requestDismiss();

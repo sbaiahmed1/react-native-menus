@@ -156,7 +156,7 @@ export function MessageRow() {
 
 A short tap runs only `onPrimaryPress`. Holding, choosing an action, dismissing the menu or calling `ref.open()` never runs it. Scrolling before the hold completes cancels the gesture. Omit the callback to ignore short taps in long-press mode. The default `press` mode always uses a tap to open the menu.
 
-The optional `preview` shows a short title and body with the actions in `longPress` mode. It is read-only. UIKit presents a context preview, while Android and web show the text above the root actions. Right-click and keyboard shortcuts on web include the same preview. Keep the text short since long previews can be truncated.
+The optional `preview` shows a read-only title and body with the actions in `longPress` mode. On iOS, a long press shows the UIKit preview. Opening programmatically with `ref.open()` or `isOpen={true}` shows only the actions. Android and web show the text above the root actions. Right-click and keyboard shortcuts on web include the same preview. Keep the text short since long previews can be truncated.
 
 When testing on iOS, wait for `onMenuClose` before tapping the row again. UIKit can still intercept touches during the dismissal animation.
 
@@ -333,6 +333,8 @@ Set `searchable.onSearch` to query a directory on iOS, Android or web. The [exam
 ```
 
 Return a promise of menu items. Forward the signal to `fetch`. The query is trimmed and the defaults are one character and 300 ms. Set the minimum to zero to query on an empty field. A changed query or dismissal cancels pending work. Late responses are ignored. Results keep the server's order, even when titles don't contain the query. Use `promptText`, `loadingText`, `emptyText`, `errorText` and `retryLabel` to customize the messages. Retry repeats the current search.
+
+When you combine `loadMenuItems` with `searchable.onSearch`, the loader supplies suggestions. You can search while suggestions load, if they fail, or if the list is empty. Loading messages and retry actions stay in the menu and never appear as suggestions.
 
 ## Async menu items
 

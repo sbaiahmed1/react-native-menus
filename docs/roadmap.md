@@ -14,7 +14,7 @@
 
 ## Verification before release
 
-- All 49 unit tests and 55 browser tests passed. Lint, type checking, the package build and the standard and strict consumer fixtures passed.
+- All 49 unit tests and 60 browser tests passed. Lint, type checking, the package build and the standard and strict consumer fixtures passed.
 - The iOS simulator and Android emulator returned Ervin Howell from JSONPlaceholder. Both found Hiring from `resumes` and Meeting Notes from `minutes`. Selecting a result updated the trigger label.
 - Native accessibility trees exposed named search controls, one label per result, readable preview text and separate Reply and Archive buttons. The browser suite checked keyboard focus, dismissal and accessible names. Physical-device VoiceOver and TalkBack checks remain a [manual release check](migration.md#accessibility-checks).
 - The packed library autolinked and built with SwiftPM in a fresh React Native 0.88.1 app. The example uses CocoaPods for iOS. This work leaves the package version unchanged.
