@@ -1,22 +1,38 @@
 import React, {
   useCallback,
   useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import type { MenuViewProps, NativeRef } from './index';
-import { searchAction, searchRows } from './menuSearch';
+import type { MenuItem, MenuViewProps, NativeRef } from './index';
+import {
+  searchAction,
+  searchRows,
+  type LocalSearchOptions,
+} from './menuSearch';
 import { SearchPanel } from './SearchPanel';
 import { useAsyncMenuItems } from './useAsyncMenuItems';
+import { useMenuVisibility } from './useMenuVisibility';
+import { Platform } from 'react-native';
 
-export interface MenuSearchOptions {
+export interface MenuSearchOptions extends LocalSearchOptions {
   /** Menu action title, search field label and placeholder. */
   label?: string;
   clearLabel?: string;
   cancelLabel?: string;
   emptyText?: string;
+  /** Fetch results for a trimmed query. Returned rows preserve server order. */
+  onSearch?: (
+    query: string,
+    signal: AbortSignal
+  ) => Promise<readonly MenuItem[]>;
+  debounceMs?: number;
+  minQueryLength?: number;
+  promptText?: string;
+  loadingText?: string;
+  errorText?: string;
+  retryLabel?: string;
 }
 
 export interface SearchDialogProps {
@@ -26,10 +42,13 @@ export interface SearchDialogProps {
   children: React.ReactNode;
 }
 
-type MenuProps = Omit<
+export type MenuProps = Omit<
   MenuViewProps,
-  'searchable' | 'loadMenuItems' | 'asyncOptions'
->;
+  'searchable' | 'loadMenuItems' | 'asyncOptions' | 'isOpen' | 'onOpenChange'
+> & {
+  /** Web can defer a gesture until the controlled parent accepts it. */
+  requestVisibilityChange?: (open: boolean) => boolean;
+};
 type CloseEvent = Parameters<NonNullable<MenuProps['onMenuClose']>>[0];
 
 export function withMenuSearch(
@@ -38,35 +57,28 @@ export function withMenuSearch(
 ) {
   const MenuView = React.forwardRef<NativeRef, MenuViewProps>(
     (menuViewProps, ref) => {
-      const { searchable, ...props } = useAsyncMenuItems(menuViewProps);
-      const { menuItems, onMenuClose, onMenuSelect } = props;
+      const { isOpen, onOpenChange, ...input } = menuViewProps;
+      const { searchable, ...base } = useAsyncMenuItems(input);
+      const { menuItems, onMenuSelect } = base;
       const options =
         searchable && typeof searchable === 'object' ? searchable : {};
       const label = options.label || 'Search';
-      const enabled = !!searchable && !!menuItems?.length;
-      const available = enabled && !props.disabled;
+      const enabled =
+        !!searchable && (!!menuItems?.length || !!options.onSearch);
+      const available = enabled && !base.disabled;
       const items = useMemo(() => {
         if (!enabled) return;
-        return [searchAction(menuItems, label), ...menuItems];
+        const choices = menuItems ?? [];
+        return [searchAction(choices, label), ...choices];
       }, [enabled, menuItems, label]);
 
       const menu = useRef<NativeRef>(null);
       const pending = useRef(false);
       const deferredClose = useRef<CloseEvent | null>(null);
-      const closeHandler = useRef(onMenuClose);
       const [searching, setSearching] = useState(false);
 
       const dismiss = useCallback(() => setSearching(false), []);
-      const notifyClose = useCallback(() => {
-        const event = deferredClose.current;
-        if (!event) return;
-        deferredClose.current = null;
-        closeHandler.current?.(event);
-      }, []);
-
-      // A caller may retain this handle across selection or searchable changes.
-      useImperativeHandle(
-        ref,
+      const commands = useMemo<NativeRef>(
         () => ({
           open() {
             if (!pending.current && !deferredClose.current)
@@ -82,6 +94,39 @@ export function withMenuSearch(
         }),
         [dismiss]
       );
+
+      const visibility = useMenuVisibility(
+        ref,
+        commands,
+        {
+          isOpen,
+          onOpenChange,
+          onMenuOpen: base.onMenuOpen,
+          onMenuClose: base.onMenuClose,
+        },
+        !base.disabled && !!(items ?? menuItems)?.length
+      );
+      const props: MenuProps = { ...base, ...visibility };
+      if (Platform.OS === 'web' && isOpen !== undefined) {
+        props.requestVisibilityChange = (next) => {
+          // Handing off to the search dialog only closes the underlying panel.
+          if (!next && pending.current) return true;
+          if (isOpen !== next) onOpenChange?.(next);
+          return false;
+        };
+      }
+      function requestDismiss() {
+        if (isOpen === undefined) dismiss();
+        else if (isOpen) onOpenChange?.(false);
+      }
+      const { onMenuClose } = visibility;
+      const closeHandler = useRef(onMenuClose);
+      const notifyClose = useCallback(() => {
+        const event = deferredClose.current;
+        if (!event) return;
+        deferredClose.current = null;
+        closeHandler.current(event);
+      }, []);
 
       useEffect(() => {
         closeHandler.current = onMenuClose;
@@ -116,7 +161,7 @@ export function withMenuSearch(
             deferredClose.current = event;
             setSearching(true);
           } else {
-            onMenuClose?.(event);
+            onMenuClose(event);
           }
         },
       };
@@ -129,14 +174,15 @@ export function withMenuSearch(
               Dialog={Dialog}
               options={options}
               label={label}
-              rows={searchRows(menuItems, props)}
+              rows={searchRows(menuItems ?? [], props)}
+              selection={props}
               theme={props.themeVariant ?? undefined}
-              onDismiss={dismiss}
+              onDismiss={requestDismiss}
               onSelect={({ identifier, title, keepOpenOnSelect }) => {
                 onMenuSelect?.({
                   nativeEvent: { identifier, title },
                 } as Parameters<NonNullable<MenuProps['onMenuSelect']>>[0]);
-                if (!keepOpenOnSelect) dismiss();
+                if (!keepOpenOnSelect) requestDismiss();
               }}
             />
           )}

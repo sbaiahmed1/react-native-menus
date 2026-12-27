@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { MenuItem, MenuViewProps } from './index';
 import type { createAccessibleLevelResolver } from './menuItems';
 import { createTypeahead } from './typeahead.web';
+import { MenuIcon } from './MenuIcon';
 
 interface PanelProps {
   id: string;
@@ -205,6 +206,8 @@ export function MenuPanel(props: PanelProps) {
   );
   const branch = child && submenus.get(child.id);
   const nested = !!back;
+  const preview =
+    !nested && options.activationMode === 'longPress' && options.preview;
   const hoverTimer = useRef<number | undefined>(undefined);
   const reduceMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
@@ -317,6 +320,7 @@ export function MenuPanel(props: PanelProps) {
         role="menu"
         id={id}
         aria-label={label}
+        aria-describedby={preview ? `${id}-preview` : undefined}
         ref={panel}
         tabIndex={-1}
         onBlur={(event) => {
@@ -388,6 +392,34 @@ export function MenuPanel(props: PanelProps) {
           event.stopPropagation();
         }}
       >
+        {preview && (
+          <div
+            id={`${id}-preview`}
+            aria-hidden
+            style={{
+              padding: '10px 12px 14px',
+              maxWidth: 'min(280px, 72vw)',
+              borderBottom: '1px solid #8885',
+              marginBottom: 5,
+              overflowWrap: 'anywhere',
+              lineHeight: 1.45,
+            }}
+          >
+            <strong>{preview.title}</strong>
+            <div
+              style={{
+                marginTop: 4,
+                whiteSpace: 'pre-line',
+                display: '-webkit-box',
+                WebkitBoxOrient: 'vertical',
+                WebkitLineClamp: 4,
+                overflow: 'hidden',
+              }}
+            >
+              {preview.body}
+            </div>
+          </div>
+        )}
         {title && (
           <div
             aria-hidden
@@ -578,6 +610,7 @@ export function MenuPanel(props: PanelProps) {
                     dark={dark}
                   />
                 )}
+                {!!item.icon && <MenuIcon item={item} />}
                 <span style={{ flex: 1, overflowWrap: 'anywhere' }}>
                   {item.title}
                   {item.subtitle && (

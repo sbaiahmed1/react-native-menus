@@ -48,6 +48,53 @@ function AsyncFixture() {
   );
 }
 
+function VisibilityFixture() {
+  const [open, setOpen] = useState(location.hash === '#initiallyOpen');
+  const [disabled, setDisabled] = useState(false);
+  const [events, setEvents] = useState<string[]>([]);
+  const [locked, setLocked] = useState(false);
+  const record = (event: string) => setEvents((prev) => [...prev, event]);
+  const retained = useRef<NativeRef | null>(null);
+  return (
+    <>
+      <MenuView
+        ref={(value) => {
+          retained.current ??= value;
+        }}
+        isOpen={open}
+        disabled={disabled}
+        searchable
+        onOpenChange={(next) => {
+          record(next ? 'show' : 'hide');
+          if (!locked) setOpen(next);
+        }}
+        onMenuOpen={() => record('opened')}
+        onMenuClose={() => record('closed')}
+        onMenuSelect={() => record('picked')}
+        menuItems={[{ identifier: 'task', title: 'New task' }]}
+      >
+        <Text>Controlled actions</Text>
+      </MenuView>
+      <button onClick={() => setOpen(!open)}>Toggle state</button>
+      <button
+        onClick={() => {
+          retained.current?.open();
+          retained.current?.close();
+        }}
+      >
+        Toggle twice
+      </button>
+      <button onClick={() => setDisabled(!disabled)}>
+        Toggle availability
+      </button>
+      <button onClick={() => setLocked(!locked)}>Lock state</button>
+      <button onClick={() => retained.current?.open()}>Request open</button>
+      <button onClick={() => retained.current?.close()}>Request close</button>
+      <div data-testid="visibility-events">{events.join(' ')}</div>
+    </>
+  );
+}
+
 export default function MenuFixture() {
   const retained = useRef<NativeRef | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -270,6 +317,7 @@ export default function MenuFixture() {
         </MenuView>
         <output>{events}</output>
       </dialog>
+      <VisibilityFixture />
     </>
   );
 }

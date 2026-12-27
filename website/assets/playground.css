@@ -361,6 +361,25 @@
   display: block;
   opacity: 0.84;
 }
+#rn-menu-site .messagePreview {
+  padding: 12px 14px;
+  line-height: 1.4;
+  font-size: 14px;
+  border-bottom: 1px solid #98929c55;
+  overflow-wrap: anywhere;
+}
+#rn-menu-site .messagePreview strong {
+  display: block;
+  margin-bottom: 4px;
+}
+#rn-menu-site .openState {
+  width: 100%;
+  justify-content: center;
+  background: var(--wash);
+  color: var(--accent);
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
 #rn-menu-site .pop .sep {
   border-top: 1px solid #98929c55;
   border-radius: 0;

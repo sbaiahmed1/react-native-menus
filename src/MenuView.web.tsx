@@ -11,7 +11,7 @@ import { View, useColorScheme } from 'react-native';
 import type { MenuViewProps, NativeRef } from './index';
 import { createAccessibleLevelResolver } from './menuItems';
 import { MenuPanel } from './MenuPanel.web';
-import { withMenuSearch } from './withMenuSearch';
+import { withMenuSearch, type MenuProps } from './withMenuSearch';
 import { SearchDialog } from './SearchDialog.web';
 
 const useBrowserLayoutEffect =
@@ -31,7 +31,7 @@ const Trigger = View as unknown as React.ComponentType<
     }
 >;
 
-const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
+const PlatformMenuView = React.forwardRef<NativeRef, MenuProps>(
   (props, ref) => {
     const { children, menuItems, disabled, activationMode, themeVariant } =
       props;
@@ -48,6 +48,7 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
     const presented = useRef(false);
     const closeHandler = useRef(props.onMenuClose);
     const last = useRef(false);
+    const restoreFocus = useRef(true);
     const id = React.useId();
     const scheme = useColorScheme();
     const dark =
@@ -66,19 +67,25 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
         : undefined);
     const rtl = anchor && window.getComputedStyle(anchor).direction === 'rtl';
 
-    function open(fromEnd = false) {
+    function open(fromEnd = false, command = false) {
       // Retained imperative handles must check the current trigger.
       const node = trigger.current;
       if (!node || node.getAttribute('aria-disabled') === 'true') return;
       cancelHold();
-      if (!presented.current) last.current = fromEnd;
+      if (!presented.current && !command) last.current = fromEnd;
+      if (!command && props.requestVisibilityChange?.(true) === false) return;
       setAnchor(node);
     }
-    function close(restore = true) {
+    function close(restore = true, command = false) {
       cancelHold();
+      if (!command && presented.current) {
+        restoreFocus.current = restore;
+        if (props.requestVisibilityChange?.(false) === false) return;
+      }
       setAnchor(null);
       if (restore && presented.current)
         trigger.current?.focus({ preventScroll: true });
+      restoreFocus.current = true;
     }
 
     // Only notify for committed visibility changes. Batched open/close calls
@@ -88,6 +95,7 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
       if (inactive && requested) setAnchor(null);
       if (presented.current === !!anchor) return;
       presented.current = !!anchor;
+      if (!anchor) last.current = false;
       notify(anchor ? props.onMenuOpen : props.onMenuClose);
     }, [anchor, inactive, requested, props.onMenuOpen, props.onMenuClose]);
 
@@ -102,8 +110,8 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
     );
 
     useImperativeHandle(ref, () => ({
-      open: () => open(),
-      close: () => close(),
+      open: () => open(false, true),
+      close: () => close(restoreFocus.current, true),
     }));
     function cancelHold() {
       if (!pointer.current) return;

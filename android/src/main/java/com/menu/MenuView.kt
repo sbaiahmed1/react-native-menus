@@ -26,10 +26,23 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.uimanager.events.RCTEventEmitter
+import com.facebook.react.views.imagehelper.ImageSource
+import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.drawee.generic.RoundingParams
+import com.facebook.drawee.view.SimpleDraweeView
+import com.facebook.imagepipeline.common.ResizeOptions
+import com.facebook.imagepipeline.request.ImageRequestBuilder
 
 class MenuView(context: Context) : FrameLayout(context) {
     private var themeVariant: String = "system"
     private var title: String = ""
+    private var previewDirty = false
+    private fun previewProp() = kotlin.properties.Delegates.observable("") { _, old, new ->
+        if (old != new) previewDirty = true
+    }
+    var previewTitle by previewProp()
+    var previewBody by previewProp()
+    private val hasPreview get() = previewTitle.isNotBlank() || previewBody.isNotBlank()
     private var menuItems: List<MenuEntry> = emptyList()
     private var flatItems: List<MenuEntry> = emptyList()
     private var checkedItems = emptySet<String>()
@@ -368,6 +381,7 @@ class MenuView(context: Context) : FrameLayout(context) {
 
     fun setDisabled(disabled: Boolean) {
         this.disabled = disabled
+        if (disabled) close()
         updateDisabledState()
     }
 
@@ -605,12 +619,13 @@ class MenuView(context: Context) : FrameLayout(context) {
         // A platform PopupMenu always dismisses on click. Use our native rows
         // for persistent actions, nested levels, and custom checked indicators.
         val tooltip = androidDisplayMode == "tooltip"
-        if (tooltip && !multiple && menuAlignment == "auto" &&
+        if (tooltip && !hasPreview && !multiple && menuAlignment == "auto" &&
             androidMenuWidth <= 0 && androidMenuMaxHeight <= 0 && androidMenuCornerRadius < 0 &&
             androidMenuElevation < 0 && menuOffsetX == 0 && menuOffsetY == 0 &&
             mixedItems.isEmpty() && menuItems.none {
                 it.role == "checkbox" || it.role == "radio" || !it.subtitle.isNullOrEmpty() ||
-                    it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null || it.androidIcon != null
+                    it.children.isNotEmpty() || it.keepOpenOnSelect || it.tintColor != null ||
+                    it.androidIcon != null || it.iconUri != null
             }) {
             showTooltipMenu()
             return
@@ -703,9 +718,12 @@ class MenuView(context: Context) : FrameLayout(context) {
         window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
-    // Apply the whole React prop transaction once without rebuilding the current level.
+    // Apply both preview fields together, including when a system popup is
+    // already visible and needs to hand off to a custom anchored menu.
     fun applyPresentationChanges() {
-        if (!presentationDirty) return
+        if (!presentationDirty && !previewDirty) return
+        val rebuildPreview = previewDirty
+        previewDirty = false
         presentationDirty = false
         currentPopup?.let { systemPopup ->
             // PopupMenu has no positioning API. Switch surfaces without firing a close/open pair.
@@ -716,6 +734,7 @@ class MenuView(context: Context) : FrameLayout(context) {
             return
         }
         val host = content ?: return
+        if (rebuildPreview && path.isEmpty()) refreshLevel(preserveScroll = true)
         (host.getChildAt(0)?.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = radius
         host.requestLayout()
         anchoredMenu?.let { positionPopup(it, host) }
@@ -963,6 +982,37 @@ class MenuView(context: Context) : FrameLayout(context) {
             )
         }
         
+        // Keep the preview in the scrollable content so actions remain reachable
+        // on small screens and at large font scales.
+        if (path.isEmpty() && hasPreview) {
+            val heading = previewTitle
+            val body = previewBody
+            rows.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPaddingRelative(dp(8), dp(12), dp(8), dp(16))
+                if (heading.isNotBlank()) addView(TextView(context).apply {
+                    text = heading
+                    setTextColor(getTextColor())
+                    textSize = 17f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+                })
+                if (body.isNotBlank()) addView(TextView(context).apply {
+                    text = body
+                    setTextColor(getTextColor())
+                    textSize = 15f
+                    setPaddingRelative(0, dp(4), 0, 0)
+                    maxLines = 4
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            })
+            rows.addView(View(context).apply {
+                setBackgroundColor(if (isDarkMode()) 0x33FFFFFF else 0x22000000)
+            }, LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+        }
+
         menuItems.forEachIndexed { index, item ->
             if (item.isSection) {
                 if (item.title.isNotEmpty()) rows.addView(TextView(context).apply {
@@ -1117,14 +1167,33 @@ class MenuView(context: Context) : FrameLayout(context) {
                 }
             }
 
-            item.androidIcon?.let { name ->
+            val pixels = dp(item.iconSize)
+            // A malformed URL from a loader must not prevent the menu opening.
+            val request = item.iconUri?.let { source ->
+                try {
+                    val uri = ImageSource(context, source).uri
+                    if (uri.scheme == null) null else ImageRequestBuilder.newBuilderWithSource(uri)
+                        .setResizeOptions(ResizeOptions(pixels, pixels))
+                        .build()
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            }
+            if (request != null) {
+                val image = SimpleDraweeView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(pixels, pixels).apply { marginEnd = dp(12) }
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                    if (item.iconCircular) hierarchy.roundingParams = RoundingParams.asCircle()
+                    controller = Fresco.newDraweeControllerBuilder().setImageRequest(request).build()
+                }
+                itemContainer.addView(image)
+            } else item.androidIcon?.let { name ->
                 val system = name.startsWith("android:")
                 val resName = name.removePrefix("android:")
                 val pkg = if (system) "android" else context.packageName
                 if (resName.matches(Regex("[a-zA-Z0-9_]+"))) {
                     val id = resources.getIdentifier(resName, "drawable", pkg)
                     if (id != 0) {
-                        val pixels = (item.iconSize * displayMetrics.density).toInt()
                         itemContainer.addView(android.widget.ImageView(context).apply {
                             layoutParams = LinearLayout.LayoutParams(pixels, pixels).apply {
                                 marginEnd = (12 * displayMetrics.density).toInt()

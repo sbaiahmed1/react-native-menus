@@ -1,5 +1,26 @@
 # React Native Menus roadmap
 
+## Milestones
+
+| Order | Feature | State | Goal and verification |
+| --- | --- | --- | --- |
+| 1 | Remote search | Complete | Search a server from the search field with debouncing, cancellation, retry and protection against late responses. [Directory example](../example/README.md#running) and [browser tests](../e2e/remote.web.ts) passed the search checks. |
+| 2 | Advanced search | Complete | Find local results by subtitle, keywords and accent-insensitive matching. Preserve title-only defaults. [Unit tests](../src/__tests__/menuSearch.test.ts) and the [folder picker](../e2e/search.web.ts) cover both defaults and aliases. |
+| 3 | Custom menu icons | Complete | Show remote images, avatars and bundled assets on iOS, Android and web. Verified avatars in the iOS simulator and Android emulator. [Web tests](../e2e/async.web.ts) also load a remote image and check its accessible name. |
+| 4 | Context menu previews | Complete | Preview the selected content alongside actions on a long press. Verified the UIKit preview, both Android presentations and [web keyboard and pointer interactions](../e2e/menu.web.ts). Selecting an action left the read count unchanged. |
+| 5 | Controlled visibility | Complete | Drive visibility with React state and keep dismissal and ref events consistent. The [visibility tests](../e2e/visibility.web.ts) cover initial state, refs, disabled menus and search. Verified matching open and close counts in both native examples. |
+| 6 | Playground improvements | Complete | Try the new features in the browser, edit settings and copy working TypeScript. [Website checks](../website/src/check-ui.mjs) passed on desktop and mobile in both themes. Five generated examples compiled under strict React Native types. |
+| 7 | Release preparation | Complete | Check existing consumers, test accessibility, document migration and verify the package without publishing. Added the [migration guide](migration.md). Both native examples and the packed SwiftPM consumer built successfully. No release was published. |
+
+## Verification before release
+
+- All 49 unit tests and 55 browser tests passed. Lint, type checking, the package build and the standard and strict consumer fixtures passed.
+- The iOS simulator and Android emulator returned Ervin Howell from JSONPlaceholder. Both found Hiring from `resumes` and Meeting Notes from `minutes`. Selecting a result updated the trigger label.
+- Native accessibility trees exposed named search controls, one label per result, readable preview text and separate Reply and Archive buttons. The browser suite checked keyboard focus, dismissal and accessible names. Physical-device VoiceOver and TalkBack checks remain a [manual release check](migration.md#accessibility-checks).
+- The packed library autolinked and built with SwiftPM in a fresh React Native 0.88.1 app. The example uses CocoaPods for iOS. This work leaves the package version unchanged.
+
+## Previously shipped on main
+
 ## Tap and hold
 
 The [scrolling inbox](../example/src/Inbox.tsx) demonstrates [`onPrimaryPress`](../README.md#tap-and-hold). Tap a message to read it or hold the same row for Reply and Archive. One gesture should produce at most one action.

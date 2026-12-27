@@ -411,6 +411,10 @@ test('one row handles clicks, holds, context clicks and dismissal independently'
   await expect(counts).toHaveText('Reads 1 · Menus 0 · Actions 0');
   await row.click({ delay: 650 });
   await expect(page.getByTestId('reply')).toBeFocused();
+  const menu = page.getByRole('menu');
+  await expect(menu).toHaveAccessibleDescription(/Weekend plans.*trailhead/);
+  await expect(menu.getByText(/trailhead/)).toBeVisible();
+  await expect(menu.getByRole('menuitem')).toHaveCount(2);
   await expect(counts).toHaveText('Reads 1 · Menus 1 · Actions 0');
   await page.getByTestId('reply').click();
   await expect(page.getByTestId('message-preview')).toHaveText(
@@ -446,6 +450,9 @@ test('keyboard and assistive activation keep both actions reachable', async ({
   ] as const) {
     await row.press(key);
     await expect(page.getByTestId(item)).toBeFocused();
+    await expect(page.getByRole('menu')).toHaveAccessibleDescription(
+      /Photos from Lisbon.*album/
+    );
     await page.keyboard.press('Escape');
     await expect(row).toBeFocused();
   }

@@ -37,6 +37,40 @@
   }
   const icon = (d) =>
     `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const people = [
+    {
+      title: 'Renée',
+      subtitle: 'Design',
+      keywords: ['illustration'],
+      avatar: 'indigo',
+    },
+    {
+      title: 'José',
+      subtitle: 'Engineering',
+      keywords: ['mobile'],
+      avatar: 'coral',
+    },
+    {
+      title: 'Maya',
+      subtitle: 'Product',
+      keywords: ['roadmap'],
+      avatar: 'mint',
+    },
+  ];
+  async function searchPeople(query, signal) {
+    const response = await fetch(
+      'https://jsonplaceholder.typicode.com/users?q=' +
+        encodeURIComponent(query),
+      { signal }
+    );
+    if (!response.ok) throw new Error('Directory unavailable');
+    const users = await response.json();
+    return users.map(({ name, email }) => ({
+      identifier: name,
+      title: name,
+      subtitle: email,
+    }));
+  }
   const presets = [
     [
       'Single select',
@@ -134,6 +168,14 @@
         'Media',
       ],
     ],
+    ['People', 'Assign to', 'single', ['Renée'], people],
+    [
+      'Directory',
+      'Assign to',
+      'single',
+      ['Ervin Howell'],
+      ['Ervin Howell', 'Leanne Graham'],
+    ],
   ];
   const symbols = {
     Date: 'calendar',
@@ -180,6 +222,7 @@
     tree,
     flat,
     props,
+    tuning,
     caption,
     stack,
     editing,
@@ -199,7 +242,19 @@
   };
   function build(item) {
     const data = typeof item === 'string' ? { title: item } : item;
-    const node = { identifier: data.title.toLowerCase(), ...data };
+    const { avatar, ...fields } = data;
+    const nameAsId = ['people', 'directory'].includes(presetKeys[index]);
+    const node = {
+      identifier: nameAsId ? data.title : data.title.toLowerCase(),
+      ...fields,
+    };
+    if (avatar) {
+      node.icon = {
+        uri: new URL('../assets/avatar-' + avatar + '.png', document.baseURI)
+          .href,
+      };
+      node.iconShape = 'circle';
+    }
     if (symbols[data.title]) node.iosSymbol = symbols[data.title];
     flat.push(node);
     if (data.children) node.children = data.children.map(build);
@@ -216,11 +271,22 @@
     tree = items.map(build);
     sortBy = flat.find((item) => item.role === 'radio')?.identifier;
     props = { ...defaults, keepOpenOnSelect: type === 'multi' };
+    tuning = {
+      includeSubtitles: true,
+      ignoreAccents: true,
+      minQueryLength: 2,
+      debounceMs: 300,
+      previewTitle: 'Weekend plans',
+      previewBody: 'Meet at the trailhead at 9 on Saturday?',
+      controlled: presetKeys[i] === 'directory',
+    };
+    if (['people', 'directory'].includes(presetKeys[i]))
+      props.searchable = true;
     if (presetKeys[i] === 'inbox') props.activationMode = 'longPress';
     if (presetKeys[i] === 'typeahead') props.androidMenuMaxHeight = 320;
     stack = [];
     editing = 0;
-    opened = !hasPrimaryPress();
+    opened = !hasPrimaryPress() && !tuning.controlled;
     all('.presets button').forEach((b, j) =>
       b.setAttribute('aria-pressed', String(i === j))
     );
@@ -266,7 +332,11 @@
             ? 96
             : 0;
       el.max =
-        key.startsWith('androidMenuM') || key.endsWith('Width') ? 600 : 100;
+        key === 'debounceMs'
+          ? 2000
+          : key.startsWith('androidMenuM') || key.endsWith('Width')
+            ? 600
+            : 100;
     }
     if (el.type === 'text') el.maxLength = 60;
     if (el.type === 'color' && !obj[key])
@@ -291,7 +361,8 @@
         if (!obj.title) obj.title = obj.identifier;
         q('[name=editing]').options[editing].textContent = obj.title;
       }
-      if (obj !== props) {
+      const item = obj !== props && obj !== tuning;
+      if (item) {
         stack = [];
         function path(nodes) {
           for (const n of nodes) {
@@ -305,8 +376,10 @@
         }
         path(tree);
       } else stack = [];
-      reveal = obj === props ? 'top' : obj.identifier;
-      opened = !props.disabled && (!hasPrimaryPress() || obj !== props);
+      reveal = item ? obj.identifier : 'top';
+      opened =
+        !props.disabled && !tuning.controlled && (!hasPrimaryPress() || item);
+      if (key === 'controlled') controls();
       render();
     };
     el.onchange = () => {
@@ -331,6 +404,8 @@
     );
     field(box, 'Label', node, 'title');
     field(box, 'Subtitle', node, 'subtitle');
+    if (node.icon)
+      field(box, 'Image shape', node, 'iconShape', ['circle', 'square']);
     if (node.children) {
       field(box, 'Inline section', node, 'displayInline', 'checkbox');
       if (!web && !android)
@@ -350,6 +425,26 @@
     layout.replaceChildren();
     const prop = (label, key, type, parent = main) =>
       field(parent, label, props, key, type);
+    const option = (label, key, type) => field(main, label, tuning, key, type);
+    const preset = presetKeys[index];
+    if (preset === 'people') {
+      option('Include subtitles', 'includeSubtitles', 'checkbox');
+      option('Ignore accents', 'ignoreAccents', 'checkbox');
+    } else if (preset === 'directory') {
+      option('Minimum characters', 'minQueryLength', 'number');
+      option('Debounce (ms)', 'debounceMs', 'number');
+    } else if (preset === 'inbox') {
+      option('Preview title', 'previewTitle');
+      option('Preview text', 'previewBody');
+    }
+    option('Control visibility', 'controlled', 'checkbox');
+    if (tuning.controlled) {
+      const button = document.createElement('button');
+      button.className = 'openState';
+      button.textContent = 'Open from state';
+      button.onclick = () => setOpen(true);
+      main.append(button);
+    }
     prop('Menu title', 'title');
     prop('Activation', 'activationMode', ['press', 'longPress']);
     prop('Theme', 'themeVariant', ['system', 'light', 'dark']);
@@ -426,7 +521,29 @@
     feedback.textContent = 'onPrimaryPress · Message opened';
   }
   function activeSettings() {
-    return Object.entries(props).filter(
+    const settings = { ...props };
+    const {
+      includeSubtitles,
+      ignoreAccents,
+      previewTitle,
+      previewBody,
+      minQueryLength = 1,
+      debounceMs = 300,
+    } = tuning;
+    if (props.searchable && presetKeys[index] === 'people') {
+      settings.searchable = { includeSubtitles, ignoreAccents };
+    }
+    if (props.searchable && presetKeys[index] === 'directory') {
+      settings.searchable = {
+        minQueryLength,
+        debounceMs,
+        onSearch: searchPeople,
+      };
+    }
+    if (hasPrimaryPress() && (previewTitle || previewBody)) {
+      settings.preview = { title: previewTitle || '', body: previewBody || '' };
+    }
+    return Object.entries(settings).filter(
       ([k, v]) =>
         v !== defaults[k] &&
         (!k.startsWith('ios') || (!web && !android)) &&
@@ -444,6 +561,17 @@
             lines.push(pad + '  children: [');
             rows(value, pad + '    ');
             lines.push(pad + '  ],');
+          } else if (key === 'icon') {
+            const file = value.uri.split('/').pop();
+            lines.push(
+              pad +
+                '  icon: { uri: ' +
+                quote(
+                  'https://sbaiahmed1.github.io/react-native-menus/assets/' +
+                    file
+                ) +
+                ' },'
+            );
           } else lines.push(pad + '  ' + key + ': ' + quote(value) + ',');
         }
         lines.push(pad + '},');
@@ -453,9 +581,21 @@
     const multi = mode === 'multi',
       action = mode === 'action';
     const settings = activeSettings();
-    const jsx = settings.map(
-      ([k, v]) => '      ' + k + (v === true ? '' : '={' + quote(v) + '}')
-    );
+    const remote = props.searchable && presetKeys[index] === 'directory';
+    const jsx = settings.map(([k, v]) => {
+      if (k === 'searchable' && remote) {
+        return (
+          '      searchable={{ minQueryLength: ' +
+          v.minQueryLength +
+          ', debounceMs: ' +
+          v.debounceMs +
+          ', onSearch: searchPeople }}'
+        );
+      }
+      return '      ' + k + (v === true ? '' : '={' + quote(v) + '}');
+    });
+    if (tuning.controlled)
+      jsx.push('      isOpen={open}', '      onOpenChange={setOpen}');
     if (hasPrimaryPress())
       jsx.push("      onPrimaryPress={() => console.log('Message opened')}");
     if (sortBy) jsx.push('      selectedIdentifiers={[...selected, sortBy]}');
@@ -463,11 +603,18 @@
       jsx.push('      selectedIdentifier' + (multi ? 's' : '') + '={selected}');
     const nl = String.fromCharCode(10);
     const code = [
-      ...(action ? [] : ["import { useState } from 'react';"]),
-      "import { Text } from 'react-native';",
+      ...(action && !tuning.controlled
+        ? []
+        : ["import { useState } from 'react';"]),
+      tuning.controlled
+        ? "import { Button, Text } from 'react-native';"
+        : "import { Text } from 'react-native';",
       "import { MenuView, type MenuItem } from 'react-native-menus';",
       '',
       'export function ExampleMenu() {',
+      ...(tuning.controlled
+        ? ['  const [open, setOpen] = useState(false);']
+        : []),
       ...(action
         ? []
         : [
@@ -486,6 +633,12 @@
             '',
           ]),
       '  return (',
+      ...(tuning.controlled
+        ? [
+            '    <>',
+            '    <Button title="Open from state" onPress={() => setOpen(true)} />',
+          ]
+        : []),
       '    <MenuView',
       '      menuItems={items}',
       ...jsx,
@@ -518,12 +671,27 @@
         ' ▾',
       '      </Text>',
       '    </MenuView>',
+      ...(tuning.controlled ? ['    </>'] : []),
       '  );',
       '}',
       '',
       'const items: MenuItem[] = [',
       ...lines,
       '];',
+      ...(remote
+        ? [
+            '',
+            'async function searchPeople(query: string, signal: AbortSignal): Promise<MenuItem[]> {',
+            "  const url = 'https://jsonplaceholder.typicode.com/users?q=';",
+            '  const response = await fetch(url + encodeURIComponent(query), { signal });',
+            "  if (!response.ok) throw new Error('Directory unavailable');",
+            '  const users: { name: string; email: string }[] = await response.json();',
+            '  return users.map(({ name, email }) => ({',
+            '    identifier: name, title: name, subtitle: email,',
+            '  }));',
+            '}',
+          ]
+        : []),
     ].join(nl);
 
     const pre = q('.sample');
@@ -608,15 +776,24 @@
           ? chosen
           : undefined,
     };
+    if (tuning.controlled) q('.openState').disabled = props.disabled;
     if (web) {
-      opened = false;
+      if (!tuning.controlled) opened = false;
+      else {
+        menuProps.isOpen = opened;
+        menuProps.onOpenChange = (next) => setOpen(next);
+      }
       const hint = props.disabled
         ? 'Trigger disabled'
         : hasPrimaryPress()
           ? 'Tap to read · Hold for actions'
           : props.activationMode === 'longPress'
             ? 'Hold or right-click to open'
-            : 'Click or press Enter to open';
+            : props.searchable && presetKeys[index] === 'directory'
+              ? 'Search JSONPlaceholder for “ervin”'
+              : props.searchable && presetKeys[index] === 'people'
+                ? 'Search “renee”, “design” or “mobile”'
+                : 'Click or press Enter to open';
       feedback.textContent = message || hint;
       showWeb({
         ...menuProps,
@@ -714,6 +891,14 @@
       }
       container.append(el);
     }
+    if (!current && menuProps.preview) {
+      const card = document.createElement('div');
+      card.className = 'messagePreview';
+      const title = document.createElement('strong');
+      title.textContent = menuProps.preview.title;
+      card.append(title, menuProps.preview.body);
+      pop.append(card);
+    }
     if (current) heading(current.title, true);
     else if (props.title) heading(props.title);
     function itemState(n) {
@@ -769,6 +954,14 @@
       }
       const label = document.createElement('span');
       label.textContent = n.title;
+      if (n.icon) {
+        const avatar = document.createElement('img');
+        avatar.src = n.icon.uri;
+        avatar.alt = '';
+        avatar.width = avatar.height = 24;
+        avatar.style.borderRadius = n.iconShape === 'circle' ? '50%' : '0';
+        b.append(avatar);
+      }
       if (n.subtitle) {
         const sub = document.createElement('small');
         sub.textContent = n.subtitle;
@@ -868,7 +1061,7 @@
       opened = value;
       render();
     }
-    if (opened) {
+    if (opened && !web) {
       (all('.pop button:enabled').at(fromEnd ? -1 : 0) ?? pop).focus();
     }
   }
@@ -981,7 +1174,7 @@
         android = i === 2;
         reveal = 'top';
         stack = [];
-        opened = !props.disabled && !hasPrimaryPress();
+        opened = !props.disabled && !hasPrimaryPress() && !tuning.controlled;
         controls();
         render();
       })
@@ -995,6 +1188,8 @@
     'mixed',
     'inbox',
     'typeahead',
+    'people',
+    'directory',
   ];
   const params = new URLSearchParams(window.location.search);
   android = params.get('platform') === 'android';

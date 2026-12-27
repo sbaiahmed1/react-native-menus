@@ -14,6 +14,7 @@ export function capabilitiesFor(os: string, version: string | number) {
     supportsSubmenus: web || supported,
     supportsMixedState: web || supported,
     supportsCustomIcons: supported,
+    supportsImageIcons: web || supported,
     supportsInlineSections: web || supported,
     supportsKeyboardTypeahead: web || android,
     supportsSearch: web || supported,

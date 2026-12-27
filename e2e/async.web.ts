@@ -24,9 +24,19 @@ test('loads on open, searches the response and refreshes the checked choice on r
   await expect(search).toHaveCount(0);
   await expect.poll(() => requests.length).toBe(1);
   await requests[0]!.fulfill({ json: people });
+  await expect(menu.locator('img')).toHaveCount(2);
+  await expect
+    .poll(() =>
+      menu
+        .locator('img')
+        .first()
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth)
+    )
+    .toBe(96);
   await expect(search).toBeFocused();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('img')).toHaveCount(2);
   await dialog.getByRole('textbox').fill('ervin');
   await dialog.getByRole('radio', { name: /Ervin Howell/ }).click();
   await expect(trigger).toHaveAccessibleName('Assign to, Ervin Howell');
@@ -43,6 +53,41 @@ test('loads on open, searches the response and refreshes the checked choice on r
   await page.keyboard.press('Enter');
   await expect(trigger).toHaveAccessibleName('Assign to, Leanne Graham');
   await expect(trigger).toBeFocused();
+});
+
+test('displays a remote avatar without changing the accessible name', async ({
+  page,
+}) => {
+  const uri = 'https://example.test/a.png';
+  await page.route(uri, (route) =>
+    route.fulfill({
+      path: 'example/src/avatars/mint.png',
+      contentType: 'image/png',
+    })
+  );
+  await page.route('**/async-items', (route) =>
+    route.fulfill({
+      json: [
+        {
+          identifier: 'copy',
+          title: 'Copy',
+          icon: { uri },
+          iconShape: 'circle',
+        },
+      ],
+    })
+  );
+  await page.goto('/?fixture');
+  await page.getByRole('button', { name: 'Dynamic actions' }).click();
+  const row = page.getByRole('menuitem', { name: 'Copy', exact: true });
+  await expect(row).toBeVisible();
+  await expect
+    .poll(() =>
+      row
+        .locator('img')
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth)
+    )
+    .toBe(96);
 });
 
 test('handles empty results, failed requests and retry in the same menu', async ({

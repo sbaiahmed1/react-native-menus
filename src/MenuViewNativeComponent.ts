@@ -41,6 +41,8 @@ export interface NativeMenuItem {
   iosImage?: string;
   /** Drawable in the app, or a public android: drawable. */
   androidIcon?: string;
+  iconUri?: string;
+  iconCircular?: boolean;
   /** Requested icon size in points or dp, bounded to 12–48. */
   iconSize?: CodegenTypes.Int32;
   /**
@@ -73,6 +75,8 @@ export interface MenuSelectEvent {
 
 export interface NativeProps extends ViewProps {
   title?: string;
+  previewTitle?: string;
+  previewBody?: string;
   themeVariant?: CodegenTypes.WithDefault<
     'light' | 'dark' | 'system',
     'system'

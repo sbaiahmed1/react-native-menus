@@ -10,12 +10,16 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { filterRows, type SearchRow } from './menuSearch';
+import type { SearchRow } from './menuSearch';
+import type { SelectionOptions } from './menuItems';
+import { useSearchResults } from './useSearchResults';
+import { MenuIcon } from './MenuIcon';
 import type { MenuSearchOptions, SearchDialogProps } from './withMenuSearch';
 
 interface Props {
   Dialog: React.ComponentType<SearchDialogProps>;
   rows: SearchRow[];
+  selection: SelectionOptions;
   label: string;
   options: MenuSearchOptions;
   theme?: 'light' | 'dark' | 'system';
@@ -45,6 +49,7 @@ const dark = {
 export function SearchPanel({
   Dialog,
   rows,
+  selection,
   label,
   options,
   theme,
@@ -59,7 +64,12 @@ export function SearchPanel({
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const focusInput = useCallback(() => input.current?.focus(), []);
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const matches = filterRows(rows, query);
+  const { matches, message, retry } = useSearchResults(
+    rows,
+    query,
+    options,
+    selection
+  );
   function change(text: string) {
     setQuery(text);
     list.current?.scrollTo({ y: 0, animated: false });
@@ -127,8 +137,22 @@ export function SearchPanel({
                   accessibilityLiveRegion="polite"
                   style={[styles.empty, { color: colors.muted }]}
                 >
-                  {options.emptyText || 'No results'}
+                  {message || options.emptyText || 'No results'}
                 </Text>
+              )}
+              {retry && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.retry}
+                  onPress={() => {
+                    focusInput();
+                    retry();
+                  }}
+                >
+                  <Text style={[styles.action, { color: colors.accent }]}>
+                    {options.retryLabel || 'Retry'}
+                  </Text>
+                </Pressable>
               )}
               {matches.map((row, index) => (
                 <SearchResult
@@ -184,6 +208,7 @@ const SearchResult = memo(function Result({
         row.disabled && styles.disabled,
       ]}
     >
+      {!!row.icon && <MenuIcon item={row} />}
       <View style={styles.copy}>
         <Text
           style={[
@@ -262,10 +287,17 @@ const styles = StyleSheet.create({
   action: { fontSize: 16, fontWeight: '600' },
   row: {
     flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     minHeight: 52,
     paddingHorizontal: 18,
     paddingVertical: 12,
+  },
+  retry: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    marginBottom: 8,
   },
   copy: { flex: 1 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },

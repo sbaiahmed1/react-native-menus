@@ -1,4 +1,5 @@
 #import "MenuView.h"
+#import <ImageIO/ImageIO.h>
 
 #import <react/renderer/components/MenuViewSpec/ComponentDescriptors.h>
 #import <react/renderer/components/MenuViewSpec/EventEmitters.h>
@@ -16,6 +17,7 @@ using namespace facebook::react;
 static auto menuFields(const MenuViewMenuItemsStruct &item)
 {
     return std::tie(item.parent, item.identifier, item.title, item.subtitle, item.iosSymbol, item.iosImage, item.iconSize,
+                    item.iconUri, item.iconCircular,
                     item.role, item.checked, item.mixed, item.keepOpenOnSelect, item.destructive, item.disabled,
                     item.displayInline, item.iosDisplayInline, item.separatorBefore, item.color, item.tintColor, item.accessibilityLabel,
                     item.accessibilityHint, item.testID);
@@ -23,6 +25,8 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 
 // Observe UIKit's presentation lifecycle, including dismissal without a selection.
 @interface RNMenusButton : UIButton
+@property (nonatomic, copy) NSString *previewTitle;
+@property (nonatomic, copy) NSString *previewBody;
 @property (nonatomic) CGPoint menuOffset;
 @property (nonatomic) MenuViewMenuAlignment alignment;
 @property (nonatomic, copy) void (^visibilityChanged)(BOOL);
@@ -55,14 +59,19 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration
     animator:(id<UIContextMenuInteractionAnimating>)animator
 {
+    [self finishPendingDismissal];
+    [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
+    [self notifyVisibility:YES];
+}
+
+- (void)finishPendingDismissal
+{
     // A quick reopen can interrupt the previous dismissal. Deliver the close
     // before opening again so its completion cannot cancel a new request.
     if (self.dismissingConfiguration) {
         self.dismissingConfiguration = nil;
         [self notifyVisibility:NO];
     }
-    [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
-    [self notifyVisibility:YES];
 }
 
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
@@ -70,6 +79,11 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     animator:(id<UIContextMenuInteractionAnimating>)animator
 {
     [super contextMenuInteraction:interaction willEndForConfiguration:configuration animator:animator];
+    [self finishDismissal:configuration animator:animator];
+}
+
+- (void)finishDismissal:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator
+{
     if (animator) {
         self.dismissingConfiguration = configuration;
         [animator addCompletion:^{
@@ -84,14 +98,19 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
 
 @end
 
-@interface MenuView () <RCTMenuViewViewProtocol>
+@interface MenuView () <RCTMenuViewViewProtocol, UIContextMenuInteractionDelegate>
 @end
 
 @implementation MenuView {
     UIView *_childView;
     RNMenusButton *_menuButton;
+    UIContextMenuInteraction *_previewInteraction;
+    BOOL _presentingPreview;
     BOOL _menuVisible;
     UIMenu *_pendingMenu;
+    NSMutableDictionary<NSString *, UIImage *> *_icons;
+    NSMutableDictionary<NSString *, NSProgress *> *_iconTasks;
+    BOOL _refreshingIcons;
     UIColor *_textColor;
     UIColor *_checkedColor;
     UIColor *_uncheckedColor;
@@ -182,6 +201,84 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     [self updateAccessibility];
 }
 
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction
+                       configurationForMenuAtLocation:(CGPoint)location
+{
+    if (interaction != _previewInteraction || _disabled || !_menuButton.menu) return nil;
+    __weak RNMenusButton *button = _menuButton;
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:^UIViewController *{
+        RNMenusButton *trigger = button;
+        if (!trigger) return nil;
+        UIViewController *controller = [UIViewController new];
+        controller.overrideUserInterfaceStyle = trigger.traitCollection.userInterfaceStyle;
+        UIStackView *stack = [UIStackView new];
+        stack.backgroundColor = UIColor.systemBackgroundColor;
+        stack.axis = UILayoutConstraintAxisVertical;
+        stack.spacing = 6;
+        stack.layoutMarginsRelativeArrangement = YES;
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(18, 20, 18, 20);
+        for (int i = 0; i < 2; i++) {
+            NSString *text = i ? trigger.previewBody : trigger.previewTitle;
+            if (!text.length) continue;
+            UILabel *label = [UILabel new];
+            label.text = text;
+            label.numberOfLines = i ? 4 : 2;
+            label.font = [UIFont preferredFontForTextStyle:i ? UIFontTextStyleBody : UIFontTextStyleHeadline];
+            label.adjustsFontForContentSizeCategory = YES;
+            if (!i) label.accessibilityTraits |= UIAccessibilityTraitHeader;
+            [stack addArrangedSubview:label];
+        }
+        controller.view = stack;
+        CGFloat width = MIN(340, MAX(1, CGRectGetWidth(trigger.window.bounds) - 40));
+        controller.preferredContentSize = [stack systemLayoutSizeFittingSize:CGSizeMake(width, 0)
+            withHorizontalFittingPriority:UILayoutPriorityRequired
+                  verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+        return controller;
+    } actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggestions) {
+        return button.menu;
+    }];
+}
+
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
+    willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration
+    animator:(id<UIContextMenuInteractionAnimating>)animator
+{
+    if (interaction != _previewInteraction) return;
+    [_menuButton finishPendingDismissal];
+    _presentingPreview = YES;
+    [self menuVisibilityChanged:YES];
+}
+
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction
+    willEndForConfiguration:(UIContextMenuConfiguration *)configuration
+    animator:(id<UIContextMenuInteractionAnimating>)animator
+{
+    if (interaction != _previewInteraction) return;
+    [_menuButton finishDismissal:configuration animator:animator];
+}
+
+// UIButton shows a compact action menu. Use a standard context interaction
+// for long presses with a preview, retaining the button for taps and open().
+- (void)updatePreview
+{
+    if (!_menuButton || _menuVisible) return;
+    const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    _menuButton.previewTitle = @(props.previewTitle.c_str());
+    _menuButton.previewBody = @(props.previewBody.c_str());
+    BOOL preview = _menuButton.menu && (!props.previewTitle.empty() || !props.previewBody.empty());
+    if (preview) {
+        _menuButton.contextMenuInteractionEnabled = NO;
+        if (!_previewInteraction) {
+            _previewInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
+            [_menuButton addInteraction:_previewInteraction];
+        }
+    } else if (_previewInteraction) {
+        [_menuButton removeInteraction:_previewInteraction];
+        _previewInteraction = nil;
+        _menuButton.contextMenuInteractionEnabled = _menuButton.menu != nil;
+    }
+}
+
 - (BOOL)sendPrimaryPress
 {
     if (!_hasPrimaryPress || _disabled || _menuVisible || !_menuButton.menu || !_eventEmitter) return NO;
@@ -202,9 +299,14 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
     }
     _menuVisible = visible;
+    [self syncMenuIcons];
     if (!visible && _pendingMenu) {
         _menuButton.menu = _pendingMenu;
         _pendingMenu = nil;
+    }
+    if (!visible) {
+        _presentingPreview = NO;
+        [self updatePreview];
     }
     if (!_eventEmitter) return;
     auto emitter = std::static_pointer_cast<const MenuViewEventEmitter>(_eventEmitter);
@@ -250,6 +352,8 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
         _pendingMenu = nil;
         if (_menuVisible) [self menuVisibilityChanged:NO];
         [self close];
+        [_previewInteraction dismissMenu];
+        _previewInteraction = nil;
         [_menuButton removeFromSuperview];
         // Clear the menu to prevent any lingering references
         _menuButton.menu = nil;
@@ -332,11 +436,98 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
                    oldViewProps.disabled != newViewProps.disabled ||
                    oldViewProps.iosElementSize != newViewProps.iosElementSize ||
                    oldViewProps.title != newViewProps.title;
+    bool previewChanged = newViewProps.previewTitle != oldViewProps.previewTitle ||
+                          newViewProps.previewBody != oldViewProps.previewBody;
     [super updateProps:props oldProps:oldProps];
+    if (previewChanged) [self updatePreview];
     _menuButton.menuOffset = CGPointMake(newViewProps.menuOffsetX, newViewProps.menuOffsetY);
     _menuButton.alignment = newViewProps.menuAlignment;
-    if (rebuild) [self updateMenu];
+    if (rebuild) {
+        [self syncMenuIcons];
+        [self updateMenu];
+    }
     [self updateAccessibility];
+}
+
+// Downsample off the UI thread, including Metro assets served over HTTP.
+// The maximum menu icon size is 48 points on a 3x display.
+static UIImage *menuThumbnail(NSURL *url)
+{
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, nil);
+    if (!source) return nil;
+    NSDictionary *options = @{
+        (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (NSString *)kCGImageSourceThumbnailMaxPixelSize: @144
+    };
+    CGImageRef image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+    CFRelease(source);
+    if (!image) return nil;
+    UIImage *result = [UIImage imageWithCGImage:image];
+    CGImageRelease(image);
+    return result;
+}
+
+- (void)syncMenuIcons
+{
+    if (!_menuVisible && !_icons) return;
+    const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
+    NSMutableSet<NSString *> *uris = [NSMutableSet set];
+    for (const auto &item : props.menuItems) {
+        if (!item.iconUri.empty()) [uris addObject:@(item.iconUri.c_str())];
+    }
+    for (NSString *key in _icons.allKeys) {
+        if (![uris containsObject:key]) [_icons removeObjectForKey:key];
+    }
+    for (NSString *key in _iconTasks.allKeys) {
+        if (!_menuVisible || _disabled || ![uris containsObject:key]) {
+            [_iconTasks[key] cancel];
+            [_iconTasks removeObjectForKey:key];
+        }
+    }
+    if (!_menuVisible || _disabled || !uris.count) return;
+    if (!_icons) {
+        _icons = [NSMutableDictionary dictionary];
+        _iconTasks = [NSMutableDictionary dictionary];
+    }
+    __weak MenuView *weakSelf = self;
+    for (NSString *key in uris) {
+        if (_icons[key] || _iconTasks[key]) continue;
+        NSURL *url = [NSURL URLWithString:key];
+        if (!url || ![@[@"https", @"http", @"file"] containsObject:url.scheme.lowercaseString]) continue;
+        NSProgress *request = [NSProgress progressWithTotalUnitCount:1];
+        _iconTasks[key] = request;
+        void (^decode)(NSURL *) = ^(NSURL *file) {
+            if (request.cancelled) return;
+            UIImage *image = file ? menuThumbnail(file) : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                MenuView *view = weakSelf;
+                if (!view || view->_iconTasks[key] != request) return;
+                [view->_iconTasks removeObjectForKey:key];
+                if (!image) return;
+                view->_icons[key] = image;
+                // Coalesce simultaneous completions into one UIKit update.
+                if (view->_refreshingIcons) return;
+                view->_refreshingIcons = YES;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    view->_refreshingIcons = NO;
+                    [view updateMenu];
+                });
+            });
+        };
+        if (url.fileURL) {
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ decode(url); });
+            continue;
+        }
+        NSURLSessionDownloadTask *task = [NSURLSession.sharedSession downloadTaskWithURL:url
+            completionHandler:^(NSURL *file, NSURLResponse *response, NSError *error) {
+                NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
+                decode(!error && status >= 200 && status < 300 ? file : nil);
+            }];
+        __weak NSURLSessionDownloadTask *weakTask = task;
+        request.cancellationHandler = ^{ [weakTask cancel]; };
+        [task resume];
+    }
 }
 
 using MenuLevels = std::vector<std::vector<size_t>>;
@@ -380,6 +571,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
     applyElementSize(menu, props.iosElementSize);
     if (!_menuVisible) {
         _menuButton.menu = menu;
+        [self updatePreview];
     } else {
         // Reassigning UIButton.menu while it is presented resets navigation.
         _pendingMenu = menu;
@@ -421,15 +613,20 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         }
         NSString *identifier = @(item.identifier.c_str());
         NSString *title = @(item.title.c_str());
-        UIImage *image = item.iosImage.empty() ? nil : [UIImage imageNamed:@(item.iosImage.c_str())];
+        UIImage *image = item.iconUri.empty() ? nil : _icons[@(item.iconUri.c_str())];
+        BOOL custom = image != nil;
+        if (!image && !item.iosImage.empty()) image = [UIImage imageNamed:@(item.iosImage.c_str())];
         BOOL hasAsset = image != nil;
-        CGFloat size = item.iconSize > 0 ? MIN(48, MAX(12, item.iconSize)) : 0;
+        CGFloat size = item.iconSize > 0 ? MIN(48, MAX(12, item.iconSize)) : (custom ? 22 : 0);
         if (image && size && image.size.width > 0 && image.size.height > 0) {
-            CGFloat scale = size / MAX(image.size.width, image.size.height);
-            CGSize bounds = CGSizeMake(image.size.width * scale, image.size.height * scale);
+            CGFloat scale = size / (custom ? MIN(image.size.width, image.size.height) : MAX(image.size.width, image.size.height));
+            CGSize scaled = CGSizeMake(image.size.width * scale, image.size.height * scale);
+            CGSize bounds = custom ? CGSizeMake(size, size) : scaled;
+            CGPoint origin = CGPointMake((bounds.width - scaled.width) / 2, (bounds.height - scaled.height) / 2);
             UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:bounds];
             image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-                [image drawInRect:(CGRect){CGPointZero, bounds}];
+                if (custom && item.iconCircular) [[UIBezierPath bezierPathWithOvalInRect:(CGRect){CGPointZero, bounds}] addClip];
+                [image drawInRect:(CGRect){origin, scaled}];
             }];
         } else if (!image && !item.iosSymbol.empty()) {
             UIImageSymbolConfiguration *config = size ? [UIImageSymbolConfiguration configurationWithPointSize:size] : nil;
@@ -438,7 +635,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
         if (hasAsset) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
         const auto &tint = !hasAsset && item.tintColor.empty() ? item.color : item.tintColor;
         UIColor *color = [self hexStringToColor:@(tint.c_str())];
-        if (color) image = [image imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+        if (color && !custom) image = [image imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
 
         UIMenuElement *element;
         NSString *roleHint = nil;
@@ -742,6 +939,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 
     if (@available(iOS 17.4, *)) {
         // Programmatic activation must work even when a short tap is ignored.
+        if (_previewInteraction) _menuButton.contextMenuInteractionEnabled = YES;
         _menuButton.showsMenuAsPrimaryAction = YES;
         [_menuButton performPrimaryAction];
         _menuButton.showsMenuAsPrimaryAction = !_longPress;
@@ -760,8 +958,9 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 // is set; that interaction is what owns the presented menu.
 - (nullable UIContextMenuInteraction *)activeMenuInteraction
 {
+    if (_presentingPreview) return _previewInteraction;
     for (id<UIInteraction> interaction in _menuButton.interactions) {
-        if ([interaction isKindOfClass:[UIContextMenuInteraction class]]) {
+        if (interaction != _previewInteraction && [interaction isKindOfClass:[UIContextMenuInteraction class]]) {
             return (UIContextMenuInteraction *)interaction;
         }
     }

@@ -47,8 +47,16 @@ export interface MenuViewProps
     | 'multiple'
     | 'hasSelectedIdentifier'
     | 'hasPrimaryPress'
+    | 'previewTitle'
+    | 'previewBody'
     | 'onPrimaryPress'
   > {
+  /** Read-only context shown above actions in longPress mode. */
+  preview?: { title: string; body: string };
+  /** Control menu visibility. Opening requires iOS 17.4+, Android or web. */
+  isOpen?: boolean;
+  /** Visibility changes requested by gestures, dismissal or a controlled ref. */
+  onOpenChange?: (open: boolean) => void;
   /** Short tap in longPress mode. Holding the trigger opens the menu instead. */
   onPrimaryPress?: () => void;
   menuItems?: readonly MenuItem[];
@@ -87,6 +95,7 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
       selectedIdentifier,
       keepOpenOnSelect,
       onPrimaryPress,
+      preview,
       ...rest
     } = props;
     const items = React.useMemo(
@@ -109,6 +118,10 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
       ...rest,
       menuItems: items,
       ...selection,
+      previewTitle:
+        rest.activationMode === 'longPress' ? preview?.title : undefined,
+      previewBody:
+        rest.activationMode === 'longPress' ? preview?.body : undefined,
       hasPrimaryPress: !!primary,
       onPrimaryPress: primary ? () => primary() : undefined,
     };

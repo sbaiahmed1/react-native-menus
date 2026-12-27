@@ -22,8 +22,18 @@ const messages = [
 ] as const;
 
 const actions: MenuItem[] = [
-  { identifier: 'reply', title: 'Reply', iosSymbol: 'arrowshape.turn.up.left' },
-  { identifier: 'archive', title: 'Archive', iosSymbol: 'archivebox' },
+  {
+    identifier: 'reply',
+    title: 'Reply',
+    role: 'action',
+    iosSymbol: 'arrowshape.turn.up.left',
+  },
+  {
+    identifier: 'archive',
+    title: 'Archive',
+    role: 'action',
+    iosSymbol: 'archivebox',
+  },
 ];
 
 export default function Inbox() {
@@ -42,6 +52,7 @@ export default function Inbox() {
           testID={`message-${message.id}`}
           accessibilityLabel={`Read message from ${message.sender}, ${message.subject}`}
           activationMode="longPress"
+          preview={{ title: message.subject, body: message.body }}
           androidDisplayMode={message.display}
           menuItems={actions}
           onPrimaryPress={() => {

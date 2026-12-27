@@ -59,9 +59,29 @@ export function searchRows(
   return rows;
 }
 
-export function filterRows(rows: SearchRow[], query: string) {
-  const text = query.trim().toLowerCase();
-  return text
-    ? rows.filter((row) => row.title.toLowerCase().includes(text))
-    : rows;
+export interface LocalSearchOptions {
+  includeSubtitles?: boolean;
+  ignoreAccents?: boolean;
+}
+
+export function filterRows(
+  rows: SearchRow[],
+  query: string,
+  options: LocalSearchOptions = {}
+) {
+  function normalize(value: string) {
+    const lower = value.toLowerCase();
+    return options.ignoreAccents
+      ? lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      : lower;
+  }
+  const text = normalize(query.trim());
+  if (!text) return rows;
+  const matches = (value: string) => normalize(value).includes(text);
+  return rows.filter(
+    (row) =>
+      matches(row.title) ||
+      (options.includeSubtitles && row.subtitle && matches(row.subtitle)) ||
+      row.keywords?.some(matches)
+  );
 }

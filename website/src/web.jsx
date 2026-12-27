@@ -29,7 +29,8 @@ function Trigger({ label, searchOnly, ...props }) {
       <SearchPanel
         Dialog={SearchDialog}
         label="Search"
-        options={{}}
+        options={props.searchable === true ? {} : props.searchable}
+        selection={props}
         rows={searchRows(props.menuItems, props)}
         theme={props.themeVariant ?? theme}
         onDismiss={props.onDismiss}

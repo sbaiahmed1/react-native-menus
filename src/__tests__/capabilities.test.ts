@@ -41,6 +41,7 @@ describe('menu capabilities', () => {
       supportsSubmenus: true,
       supportsMixedState: true,
       supportsCustomIcons: false,
+      supportsImageIcons: true,
       supportsInlineSections: true,
       supportsKeyboardTypeahead: true,
       supportsSearch: true,

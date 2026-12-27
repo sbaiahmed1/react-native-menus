@@ -6,6 +6,12 @@ import { marked } from 'marked';
 import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const read = (file) => readFileSync(file, 'utf8');
+for (const name of ['coral', 'mint', 'indigo']) {
+  copyFileSync(
+    '../example/src/avatars/' + name + '.png',
+    'assets/avatar-' + name + '.png'
+  );
+}
 // Follow the local package's browser source export, even before a release.
 const browserEntry = JSON.parse(read('../package.json')).exports['.'].browser
   .source;
