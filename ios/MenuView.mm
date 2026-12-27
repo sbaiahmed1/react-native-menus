@@ -417,6 +417,20 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     [self restoreUserInteractionForDisabledViews];
 }
 
+- (void)prepareForRecycle
+{
+    // A style-only anchor has no child unmount to end its presentation.
+    // Retire the button while the original event emitter is still installed.
+    [self cleanupMenuButton];
+    [self restoreUserInteractionForDisabledViews];
+    _childView = nil;
+    for (NSProgress *request in _iconTasks.allValues) [request cancel];
+    _iconTasks = nil;
+    _icons = nil;
+    _refreshingIcons = NO;
+    [super prepareForRecycle];
+}
+
 - (void)updateProps:(Props::Shared const &)props oldProps:(Props::Shared const &)oldProps
 {
     const auto &oldViewProps = *std::static_pointer_cast<MenuViewProps const>(_props);
@@ -561,7 +575,9 @@ static UIImage *menuThumbnail(NSURL *url, NSData *data)
                 // Coalesce simultaneous completions into one UIKit update.
                 if (view->_refreshingIcons) return;
                 view->_refreshingIcons = YES;
+                auto icons = view->_icons;
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if (view->_icons != icons) return;
                     view->_refreshingIcons = NO;
                     [view updateMenu];
                 });
@@ -890,12 +906,19 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
     return UIAccessibilityConvertFrameToScreenCoordinates([self minimumTouchTargetRect], self);
 }
 
+- (void)didMoveToWindow
+{
+    [super didMoveToWindow];
+    // Recycled anchors can reattach with exactly the same bounds.
+    if (self.window && !_menuButton) [self setNeedsLayout];
+}
+
 - (void)layoutSubviews
 {
     [super layoutSubviews];
     // A nonempty host is a valid anchor even if its React content renders no
     // native views. Keep the same button when the first child appears later.
-    if (!_menuButton && !CGRectIsEmpty(self.bounds)) [self setupMenuButton];
+    if (self.window && !_menuButton && !CGRectIsEmpty(self.bounds)) [self setupMenuButton];
     // UIKit controls may resolve direction from the app instead of the React subtree.
     _menuButton.semanticContentAttribute = self.semanticContentAttribute;
     // Re-resolve rather than only re-framing: the child-content fallback depends on text
@@ -988,6 +1011,7 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 // that triggers the presentation, and it is iOS 17.4+.
 - (void)open
 {
+    if (!_menuButton && self.window) [self layoutIfNeeded];
     if (_disabled || !_menuButton || !_menuButton.menu) {
         return;
     }
