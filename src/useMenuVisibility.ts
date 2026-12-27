@@ -16,7 +16,8 @@ export function useMenuVisibility(
   ref: ForwardedRef<NativeRef>,
   commands: NativeRef,
   { isOpen, onOpenChange, onMenuOpen, onMenuClose }: MenuViewProps,
-  available: boolean
+  available: boolean,
+  anchorReady: boolean
 ) {
   const [presented, setPresented] = useState(false);
   const controlled = isOpen !== undefined;
@@ -32,7 +33,11 @@ export function useMenuVisibility(
     function reconcile() {
       moving.current = undefined;
       if (presented === desired) return;
-      if (desired && !getMenuCapabilities().supportsProgrammaticOpen) return;
+      if (
+        desired &&
+        (!anchorReady || !getMenuCapabilities().supportsProgrammaticOpen)
+      )
+        return;
       moving.current = desired;
       timer = setTimeout(() => {
         moving.current = undefined;
@@ -47,7 +52,7 @@ export function useMenuVisibility(
     if (moving.current === undefined) reconcile();
     else timer = setTimeout(reconcile, COMMAND_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [controlled, desired, presented, commands]);
+  }, [controlled, desired, presented, commands, anchorReady]);
 
   // Consumers can retain this handle while parent state and callbacks change.
   const handle = useRef<NativeRef>(commands);

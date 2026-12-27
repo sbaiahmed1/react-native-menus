@@ -336,6 +336,8 @@ Return a promise of menu items. Forward the signal to `fetch`. The query is trim
 
 When you combine `loadMenuItems` with `searchable.onSearch`, the loader supplies suggestions. You can search while suggestions load, if they fail, or if the list is empty. Loading messages and retry actions stay in the menu and never appear as suggestions.
 
+If the directory can change while search is open, pass a stable `searchable.scopeKey` such as an account ID. Changing this string or number clears previous remote results, cancels the pending search and runs the current query against the new directory. Recreating the callback alone keeps the existing results. Update the suggestions separately if they also depend on the directory.
+
 ## Async menu items
 
 Pass `loadMenuItems` to fetch the choices when the menu opens on iOS, Android or web. The [example app](example/src/App.tsx) loads people from [JSONPlaceholder](https://jsonplaceholder.typicode.com/users) and keeps the selected person in React state.
@@ -459,7 +461,7 @@ export function Actions() {
 | `displayInline` | Show children in an [inline section](#inline-sections) on iOS, Android and web. Defaults to `false`. |
 | `iosDisplayInline` | Show children inline on iOS only. Android and web ignore this flag. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
-| `icon` | A bundled image such as `require('./person.png')` or `{ uri: 'https://example.org/person.png' }`. Use a small PNG or JPEG. |
+| `icon` | A bundled image such as `require('./person.png')` or `{ uri: 'https://example.org/person.png' }`. Use a small PNG or JPEG. The iOS native menu attempts up to 64 uncached HTTP(S) downloads per opening and skips responses larger than 1 MiB. Supply `iosImage` or `iosSymbol` for a fallback. |
 | `iconShape` | `square` (default) or `circle` for avatars. The image fills the square and keeps its original colors. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
 | `iconSize` | Requested icon size in points, dp or CSS pixels (12–48). Shared images default to 22. UIKit may adjust the final size. |
@@ -486,7 +488,7 @@ const [open, setOpen] = useState(false);
 </MenuView>
 ```
 
-- Set `open` to `true` or `false` from another control. Opening needs a nonempty menu, an enabled trigger and [programmatic opening support](#programmatic-control).
+- Set `open` to `true` or `false` from another control. Opening needs a nonempty menu, an enabled trigger and [programmatic opening support](#programmatic-control). On iOS, presentation waits for the anchor to have a nonzero width and height. If the trigger has no child, size it with `style` and give it an `accessibilityLabel`.
 - In controlled mode, the ref requests a change through `onOpenChange`. Updating the prop directly does not echo the same request back. Pass the new value to your state setter to accept a gesture or dismissal. Native gestures can present or dismiss the menu before React receives the event.
 - Use `onMenuOpen` and `onMenuClose` for actual presentation events. Switching to the search field keeps the same session. Setting `isOpen={false}` also dismisses search.
 

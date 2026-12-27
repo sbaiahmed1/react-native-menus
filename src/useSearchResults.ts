@@ -14,7 +14,7 @@ export function useSearchResults(
   options: MenuSearchOptions,
   selection: SelectionOptions
 ): { matches: SearchRow[]; message?: string; retry?: () => void } {
-  const { onSearch, debounceMs = 300, minQueryLength = 1 } = options;
+  const { onSearch, scopeKey, debounceMs = 300, minQueryLength = 1 } = options;
   // Parent renders can recreate the callback while the user is typing.
   const search = useRef(onSearch);
   useEffect(() => {
@@ -29,8 +29,10 @@ export function useSearchResults(
   // A new request has its own identity even if the user retypes an old query.
   const request = useMemo(
     () =>
-      ready ? { query: text, delay: Math.max(0, debounceMs), attempt } : null,
-    [ready, text, debounceMs, attempt]
+      ready
+        ? { query: text, delay: Math.max(0, debounceMs), attempt, scopeKey }
+        : null,
+    [ready, text, debounceMs, attempt, scopeKey]
   );
 
   useEffect(() => {
