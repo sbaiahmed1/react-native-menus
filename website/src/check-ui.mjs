@@ -394,6 +394,14 @@ try {
         await page.locator('[name=debounceMs]').fill('125');
         await expect(page.locator('.sample')).toContainText('debounceMs: 125');
         await expect(page.locator('.sample')).toContainText('isOpen={open}');
+        await trigger.click();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await page
+          .getByRole('menuitem', { name: 'Search', exact: true })
+          .click();
+        await expect(query).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
         await page.getByRole('button', { name: 'Open from state' }).click();
         await page
           .getByRole('menuitem', { name: 'Search', exact: true })

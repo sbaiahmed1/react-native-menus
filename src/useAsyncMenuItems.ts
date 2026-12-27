@@ -12,7 +12,9 @@ export interface MenuAsyncOptions {
 }
 
 type Status = 'loading' | 'empty' | 'error';
-type Props = Omit<MenuViewProps, 'loadMenuItems' | 'asyncOptions'>;
+type Props = Omit<MenuViewProps, 'loadMenuItems' | 'asyncOptions'> & {
+  showingStatus?: boolean;
+};
 
 export function asyncSelectionLabel(
   items: readonly MenuItem[],
@@ -150,7 +152,7 @@ export function useAsyncMenuItems({
   return {
     ...menu,
     menuItems: statusItems(status, asyncOptions),
-    searchable: false,
+    showingStatus: true,
     onMenuSelect(event) {
       if (status === 'error' && event.nativeEvent.identifier === 'menu-retry') {
         load();

@@ -1,5 +1,35 @@
 import { expect, test } from '@playwright/test';
 
+test('switching a visible uncontrolled menu to closed dismisses it', async ({
+  page,
+}) => {
+  await page.goto('/?fixture#uncontrolled');
+  await page.getByRole('button', { name: 'Controlled actions' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.getByText('Control visibility').dispatchEvent('click');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByTestId('visibility-events')).toHaveText(
+    'show opened closed'
+  );
+});
+
+test('a trigger that ignored an open command can be opened later', async ({
+  page,
+}) => {
+  await page.goto('/?fixture');
+  const trigger = page.getByRole('button', { name: 'Controlled actions' });
+  const toggle = page.getByText('Toggle state');
+  // Simulate a host that cannot present yet and sends no event.
+  await trigger.evaluate((node) => node.setAttribute('aria-disabled', 'true'));
+  await toggle.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await toggle.click();
+  await trigger.evaluate((node) => node.setAttribute('aria-disabled', 'false'));
+  await toggle.click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByTestId('visibility-events')).toHaveText('opened');
+});
+
 test('the external Hide actions control dismisses only once', async ({
   page,
 }) => {

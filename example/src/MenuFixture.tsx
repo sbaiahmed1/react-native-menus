@@ -48,8 +48,48 @@ function AsyncFixture() {
   );
 }
 
+function RemoteFixture() {
+  const [events, setEvents] = useState<string[]>([]);
+  const record = (event: string) => setEvents((prev) => [...prev, event]);
+  const suggestions = async (signal: AbortSignal) => {
+    const response = await fetch('/suggestions', { signal });
+    if (!response.ok) throw new Error('Suggestions unavailable');
+    return response.json();
+  };
+  return (
+    <>
+      <MenuView
+        loadMenuItems={
+          location.hash === '#suggestions' ? suggestions : undefined
+        }
+        searchable={{
+          label: 'Find people',
+          debounceMs: 0,
+          async onSearch(query, signal) {
+            // Deliberately let cancelled requests reach the hook.
+            const response = await fetch(
+              '/matches?q=' + encodeURIComponent(query)
+            );
+            const items = await response.json();
+            record(query + (signal.aborted ? '-aborted' : '-ready'));
+            return items;
+          },
+        }}
+        onMenuSelect={({ nativeEvent }) => record(nativeEvent.identifier)}
+        onMenuClose={() => record('closed')}
+      >
+        <Text>People</Text>
+      </MenuView>
+      <div data-testid="remote-events">{events.join(' ')}</div>
+    </>
+  );
+}
+
 function VisibilityFixture() {
   const [open, setOpen] = useState(location.hash === '#initiallyOpen');
+  const [controlled, setControlled] = useState(
+    location.hash !== '#uncontrolled'
+  );
   const [disabled, setDisabled] = useState(false);
   const [events, setEvents] = useState<string[]>([]);
   const [locked, setLocked] = useState(false);
@@ -61,12 +101,12 @@ function VisibilityFixture() {
         ref={(value) => {
           retained.current ??= value;
         }}
-        isOpen={open}
+        isOpen={controlled ? open : undefined}
         disabled={disabled}
         searchable
         onOpenChange={(next) => {
           record(next ? 'show' : 'hide');
-          if (!locked) setOpen(next);
+          if (controlled && !locked) setOpen(next);
         }}
         onMenuOpen={() => record('opened')}
         onMenuClose={() => record('closed')}
@@ -76,6 +116,7 @@ function VisibilityFixture() {
         <Text>Controlled actions</Text>
       </MenuView>
       <button onClick={() => setOpen(!open)}>Toggle state</button>
+      <button onClick={() => setControlled(true)}>Control visibility</button>
       <button
         onClick={() => {
           retained.current?.open();
@@ -107,6 +148,8 @@ export default function MenuFixture() {
   const [picked, setPicked] = useState<string[]>([]);
   const [closedSelection, setClosedSelection] = useState('');
   const [deleted, setDeleted] = useState(false);
+  if (location.hash === '#remote' || location.hash === '#suggestions')
+    return <RemoteFixture />;
   return (
     <>
       <button onClick={() => dialog.current?.showModal()}>Show dialog</button>

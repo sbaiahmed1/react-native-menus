@@ -1154,6 +1154,7 @@
     trigger.addEventListener(type, cancelHold);
   stage.onclick = (e) => {
     if (
+      !web &&
       opened &&
       !pop.contains(e.target) &&
       !trigger.contains(e.target) &&
@@ -1162,7 +1163,7 @@
       setOpen(false);
   };
   stage.onkeydown = (e) => {
-    if (e.key === 'Escape' && opened) {
+    if (!web && e.key === 'Escape' && opened) {
       setOpen(false);
       trigger.focus();
     }
