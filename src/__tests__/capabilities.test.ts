@@ -1,6 +1,15 @@
-import { capabilitiesFor } from '../capabilities';
+import { capabilitiesFor, getMenuCapabilities } from '../capabilities';
 
 describe('menu capabilities', () => {
+  it('returns booleans for flags that older capability objects may omit', () => {
+    expect(getMenuCapabilities()).toMatchObject({
+      supportsImageIcons: expect.any(Boolean),
+      supportsKeyboardTypeahead: expect.any(Boolean),
+      supportsSearch: expect.any(Boolean),
+      supportsAsyncMenuItems: expect.any(Boolean),
+    });
+  });
+
   it.each([
     ['15.7', false, false],
     ['16.0', true, false],
@@ -15,6 +24,7 @@ describe('menu capabilities', () => {
       supportsProgrammaticOpen: open,
       supportsKeepOpenOnSelect: keep,
       supportsElementSize: keep,
+      supportsImageIcons: true,
       supportsKeyboardTypeahead: false,
       supportsSearch: true,
       supportsAsyncMenuItems: true,
@@ -29,6 +39,7 @@ describe('menu capabilities', () => {
       supportsKeepOpenOnSelect: true,
       supportsMixedState: true,
       supportsCustomIcons: true,
+      supportsImageIcons: true,
       supportsInlineSections: true,
       supportsKeyboardTypeahead: true,
       supportsSearch: true,
