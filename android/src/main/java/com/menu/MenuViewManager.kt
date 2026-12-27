@@ -20,6 +20,16 @@ class MenuViewManager : ViewGroupManager<MenuView>() {
         view.setTitle(title)
     }
 
+    @ReactProp(name = "previewTitle")
+    fun setPreviewTitle(view: MenuView, title: String?) {
+        view.previewTitle = title.orEmpty()
+    }
+
+    @ReactProp(name = "previewBody")
+    fun setPreviewBody(view: MenuView, body: String?) {
+        view.previewBody = body.orEmpty()
+    }
+
     @ReactProp(name = "themeVariant")
     fun setThemeVariant(view: MenuView, themeVariant: String?) {
         view.setThemeVariant(themeVariant)

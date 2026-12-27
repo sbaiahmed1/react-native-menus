@@ -8,6 +8,8 @@ internal data class MenuEntry(
     val title: String,
     val role: String?,
     val androidIcon: String?,
+    val iconUri: String?,
+    val iconCircular: Boolean,
     val iconSize: Int,
     val subtitle: String?,
     val disabled: Boolean,
@@ -29,6 +31,8 @@ internal data class MenuEntry(
         title = item.getString("title").orEmpty(),
         role = item.getString("role"),
         androidIcon = item.getString("androidIcon")?.takeIf { it.isNotBlank() },
+        iconUri = item.getString("iconUri")?.takeIf { it.isNotBlank() },
+        iconCircular = item.flag("iconCircular"),
         iconSize = if (item.hasKey("iconSize") && !item.isNull("iconSize") && item.getInt("iconSize") > 0)
             item.getInt("iconSize").coerceIn(12, 48) else 22,
         subtitle = item.getString("subtitle"),

@@ -1,5 +1,22 @@
 import { expect, test } from '@playwright/test';
 
+test('local search finds a subtitle and an invisible synonym', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('folder-picker').click();
+  await page.getByRole('menuitem', { name: 'Search folders' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('resumes');
+  await expect(dialog.getByTestId('hiring')).toBeVisible();
+  await dialog.getByRole('textbox').fill('minutes');
+  await expect(dialog.getByTestId('hiring')).toHaveCount(0);
+  await dialog.getByTestId('meeting-notes').click();
+  await expect(page.getByTestId('folder-picker')).toHaveAccessibleName(
+    'Move to folder, Meeting Notes'
+  );
+});
+
 test.describe('touch', () => {
   test.use({
     viewport: { width: 320, height: 640 },

@@ -67,6 +67,8 @@ npm install react-native-menus
 
 Or run `yarn add react-native-menus`. On iOS and Android the library uses Fabric and includes native code. Rebuild your app after installation. Native Expo projects need a development build because Expo Go does not include this component.
 
+The examples on this branch include unreleased features. See the [migration guide](docs/migration.md) before upgrading an existing app.
+
 | Platform | Setup |
 | --- | --- |
 | iOS with CocoaPods | Run `cd ios && pod install` from your app root, then rebuild the workspace. |
@@ -138,6 +140,7 @@ export function MessageRow() {
   return (
     <MenuView
       activationMode="longPress"
+      preview={{ title: 'Weekend plans', body: 'Meet at the trailhead at 9?' }}
       onPrimaryPress={() => console.log('Read message')}
       menuItems={[
         { identifier: 'reply', title: 'Reply' },
@@ -152,6 +155,8 @@ export function MessageRow() {
 ```
 
 A short tap runs only `onPrimaryPress`. Holding, choosing an action, dismissing the menu or calling `ref.open()` never runs it. Scrolling before the hold completes cancels the gesture. Omit the callback to ignore short taps in long-press mode. The default `press` mode always uses a tap to open the menu.
+
+The optional `preview` shows a short title and body with the actions in `longPress` mode. It is read-only. UIKit presents a context preview, while Android and web show the text above the root actions. Right-click and keyboard shortcuts on web include the same preview. Keep the text short since long previews can be truncated.
 
 When testing on iOS, wait for `onMenuClose` before tapping the row again. UIKit can still intercept touches during the dismissal animation.
 
@@ -301,9 +306,33 @@ Pass `true` for the default labels or supply a `MenuSearchOptions` object. The d
 - Search matches any part of a leaf's title, ignoring case and surrounding query spaces. Nested results show their parent path. Disabled items stay disabled and disabled groups hide their children.
 - On web, use Tab to focus a result. Arrow keys move between enabled radio choices in the same group. Press Space or Enter to select the focused choice.
 - Selecting a result sends the original identifier and title. Controlled checkmarks and `keepOpenOnSelect` still apply. Opening search sends no selection event. The menu and search share one `onMenuOpen` / `onMenuClose` cycle.
-- Cancel, tap outside or call `ref.current?.close()` to dismiss. Reopening starts with an empty query. The results panel uses `themeVariant` and text labels. Native menu icons, sizing and haptics apply to the original menu.
+- Cancel, tap outside or call `ref.current?.close()` to dismiss. Reopening starts with an empty query. The results panel uses `themeVariant`, text labels and shared `icon` images. Native menu icons, sizing and haptics apply to the original menu.
 
 If the trigger is inside a React Native `ScrollView` or `FlatList`, set `keyboardShouldPersistTaps="handled"` on the containing list so a single tap selects a result while the keyboard is open.
+
+### Advanced local search
+
+Titles are matched by default. To include subtitles and ignore common accents, pass `searchable={{ includeSubtitles: true, ignoreAccents: true }}`. A search for **resumes** then matches the subtitle **Résumés and interviews**. Add `keywords: ['minutes']` to **Meeting Notes** to match a synonym without displaying it. These options apply to local search, including lists fetched on open. Keyboard typeahead still uses title prefixes.
+
+### Remote search
+
+Set `searchable.onSearch` to query a directory on iOS, Android or web. The [example](example/src/App.tsx) searches JSONPlaceholder. A search-only menu can omit `menuItems`. If supplied, these items appear as suggestions before typing.
+
+```tsx
+<MenuView
+  searchable={{
+    label: 'Search directory',
+    minQueryLength: 2,
+    debounceMs: 300,
+    onSearch: (query, signal) => searchUsers(query, signal),
+  }}
+  onMenuSelect={({ nativeEvent }) => setPerson(nativeEvent)}
+>
+  <Text>Directory</Text>
+</MenuView>
+```
+
+Return a promise of menu items. Forward the signal to `fetch`. The query is trimmed and the defaults are one character and 300 ms. Set the minimum to zero to query on an empty field. A changed query or dismissal cancels pending work. Late responses are ignored. Results keep the server's order, even when titles don't contain the query. Use `promptText`, `loadingText`, `emptyText`, `errorText` and `retryLabel` to customize the messages. Retry repeats the current search.
 
 ## Async menu items
 
@@ -351,7 +380,7 @@ Customize the messages with `asyncOptions` (`MenuAsyncOptions`). The defaults ar
 
 ## Platform capabilities
 
-Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsSearch`, `supportsAsyncMenuItems`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
+Call `getMenuCapabilities()` from `react-native-menus` to check `supportsProgrammaticOpen`, `supportsKeepOpenOnSelect`, `supportsSubmenus`, `supportsMixedState`, `supportsCustomIcons`, `supportsImageIcons`, `supportsInlineSections`, `supportsKeyboardTypeahead`, `supportsSearch`, `supportsAsyncMenuItems`, `supportsElementSize` and `supportsHapticFeedback`. These flags describe OS support. Hardware, user preferences and the current presentation can still affect behavior.
 
 ```tsx
 import { useRef } from 'react';
@@ -385,6 +414,8 @@ export function Actions() {
 | `loadMenuItems` | Optional `(signal: AbortSignal) => Promise<readonly MenuItem[]>` for [async menu items](#async-menu-items). Runs on open and retry. |
 | `asyncOptions` | Optional `MenuAsyncOptions` labels for loading, empty results, errors and retry. |
 | `searchable` | Add [touch search](#touch-search) with `true` or a `MenuSearchOptions` object. Defaults to `false`. |
+| `preview` | Optional [long-press preview](#tap-and-hold) with a string `title` and `body`. |
+| `isOpen` / `onOpenChange` | [Control visibility](#controlled-visibility) with a boolean and an `(open: boolean) => void` callback. Omit `isOpen` for the default behavior. |
 | `selectedIdentifier` | String ID of the checked item. |
 | `selectedIdentifiers` | Readonly array of checked IDs. Takes precedence over `selectedIdentifier`, even when empty. |
 | `keepOpenOnSelect` | Keep the menu open after a selection. Defaults to `false`. |
@@ -415,6 +446,7 @@ export function Actions() {
 | `identifier` | **Required.** Unique string ID across the entire menu tree. |
 | `title` | **Required.** Visible string label. |
 | `subtitle` | Secondary text below the title on supported menu rows. |
+| `keywords` | Optional readonly string array of additional local search terms. |
 | `children` | Nonempty array of items that creates a submenu by default. |
 | `role` | Optional [leaf role](#inbox-filters) of `action`, `checkbox` or `radio`. Exported as `MenuItemRole`. |
 | `keepOpenOnSelect` | Override the menu's setting for this action. |
@@ -425,13 +457,36 @@ export function Actions() {
 | `displayInline` | Show children in an [inline section](#inline-sections) on iOS, Android and web. Defaults to `false`. |
 | `iosDisplayInline` | Show children inline on iOS only. Android and web ignore this flag. |
 | `iosImage` | Local iOS asset catalog name. Falls back to `iosSymbol` if missing. |
+| `icon` | A bundled image such as `require('./person.png')` or `{ uri: 'https://example.org/person.png' }`. Use a small PNG or JPEG. |
+| `iconShape` | `square` (default) or `circle` for avatars. The image fills the square and keeps its original colors. |
 | `androidIcon` | App drawable name such as `ic_share` or platform drawable such as `android:ic_menu_share`. Keep dynamically referenced resources when shrinking the app. |
-| `iconSize` | Requested icon size in points or dp (12–48). UIKit may adjust the final size. |
+| `iconSize` | Requested icon size in points, dp or CSS pixels (12–48). Shared images default to 22. UIKit may adjust the final size. |
 | `iosSymbol` | SF Symbol name. The package also exports `SFSymbol`, `asSFSymbol`, `CommonSFSymbols`, and `isLikelySFSymbol`. |
 | `color` | Android title color and fallback iOS symbol tint in `#RRGGBB`. |
 | `tintColor` | Icon and Android checked indicator tint in `#RRGGBB`. |
 | `accessibilityLabel` / `accessibilityHint` | Override the spoken item text or add guidance. |
 | `testID` | Override the default test handle, which uses `identifier`. |
+
+### Controlled visibility
+
+Pair `isOpen` with `onOpenChange` to let a parent show the menu or dismiss it from React state. Omit `isOpen` to keep the default behavior.
+
+```tsx
+const [open, setOpen] = useState(false);
+
+<MenuView
+  isOpen={open}
+  onOpenChange={setOpen}
+  menuItems={[{ identifier: 'reply', title: 'Reply', role: 'action' }]}
+  onMenuSelect={({ nativeEvent }) => console.log(nativeEvent.identifier)}
+>
+  <Text>Actions</Text>
+</MenuView>
+```
+
+- Set `open` to `true` or `false` from another control. Opening needs a nonempty menu, an enabled trigger and [programmatic opening support](#programmatic-control).
+- In controlled mode, the ref requests a change through `onOpenChange`. Updating the prop directly does not echo the same request back. Pass the new value to your state setter to accept a gesture or dismissal. Native gestures can present or dismiss the menu before React receives the event.
+- Use `onMenuOpen` and `onMenuClose` for actual presentation events. Switching to the search field keeps the same session. Setting `isOpen={false}` also dismisses search.
 
 ### Programmatic control
 

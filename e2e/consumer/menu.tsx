@@ -43,18 +43,50 @@ export const dynamic = (
   />
 );
 const missingId = async () => [{ title: 'Missing ID' }];
+export const directory = (
+  <MenuView
+    searchable={{
+      minQueryLength: 2,
+      debounceMs: 300,
+      onSearch: async (query, signal) =>
+        signal.aborted
+          ? []
+          : choices.filter((item) => item.title.includes(query)),
+    }}
+  />
+);
 // @ts-expect-error Loaded rows need an identifier, just like static rows.
 export const invalidLoader = <MenuView loadMenuItems={missingId} />;
 
 const items: readonly MenuItem[] = [
-  { identifier: 'pinned', title: 'Pinned', role: 'checkbox' },
+  {
+    identifier: 'pinned',
+    title: 'Pinned',
+    role: 'checkbox',
+    keywords: ['saved'],
+  },
   { identifier: 'sort', title: 'Sort', children: choices, displayInline: true },
-  { identifier: 'done', title: 'Done', role: 'action' },
+  {
+    identifier: 'done',
+    title: 'Done',
+    role: 'action',
+    icon: { uri: 'https://example.org/a.png' },
+    iconShape: 'circle',
+  },
 ];
-const search: MenuSearchOptions = { label: 'Find a filter' };
+const search: MenuSearchOptions = {
+  label: 'Find a filter',
+  ignoreAccents: true,
+  includeSubtitles: true,
+};
 export const filters = (
   <MenuView
     activationMode="longPress"
+    preview={{ title: 'Filters', body: 'Narrow the list.' }}
+    isOpen={false}
+    onOpenChange={(open: boolean) => {
+      if (open) ref.current?.close();
+    }}
     onPrimaryPress={() => ref.current?.open()}
     menuItems={items}
     selectedIdentifiers={['pinned'] as const}

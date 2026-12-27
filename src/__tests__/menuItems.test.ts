@@ -5,6 +5,15 @@ const paste = { identifier: 'paste', title: 'Paste', disabled: true };
 const group = { identifier: 'edit', title: 'Edit', children: [copy, paste] };
 
 describe('menu items passed to Fabric', () => {
+  it('passes only the resolved image URI and shape to native rows', () => {
+    const icon = { uri: 'https://example.test/a.png' };
+    const [item] = flattenMenuItems([
+      { ...copy, icon, iconShape: 'circle', keywords: ['duplicate'] },
+    ]);
+    expect(item).toMatchObject({ iconUri: icon.uri, iconCircular: true });
+    expect(item).not.toHaveProperty('keywords');
+    expect(item).not.toHaveProperty('icon');
+  });
   it('keeps inline sections as separate sibling groups and checks only leaves', () => {
     const rows = flattenMenuItems(
       [

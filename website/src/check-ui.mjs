@@ -306,10 +306,15 @@ try {
         ).toHaveCount(2);
         await page.getByRole('button', { name: 'Web', exact: true }).click();
         await page.getByRole('button', { name: 'Tap & hold' }).click();
+        await page.locator('[name=previewBody]').fill('Lunch at noon?');
+        await expect(page.locator('.sample')).toContainText('Lunch at noon?');
         await expect(page.locator('.sample')).toContainText('onPrimaryPress');
         await trigger.click();
         await expect(page.locator('.feedback')).toContainText('Message opened');
         await trigger.click({ delay: 650 });
+        await expect(page.getByRole('menu')).toHaveAccessibleDescription(
+          /Lunch at noon/
+        );
         await page.getByTestId('reply').click();
         await expect(page.locator('.feedback')).toContainText(
           'onMenuSelect · reply'
@@ -340,6 +345,9 @@ try {
             'Message opened'
           );
           await simulated.click({ delay: 650 });
+          await expect(page.locator('.messagePreview')).toContainText(
+            'Lunch at noon?'
+          );
           await expect(
             page.getByRole('menuitem', { name: 'Reply' })
           ).toBeFocused();
@@ -356,6 +364,52 @@ try {
           await disabled.uncheck();
           await expect(page.locator('.pop')).toBeHidden();
         }
+        await page.getByRole('button', { name: 'Web', exact: true }).click();
+        await page.getByRole('button', { name: 'People', exact: true }).click();
+        await expect(page.locator('.sample')).toContainText(
+          'iconShape: "circle"'
+        );
+        await trigger.click();
+        await expect(page.getByRole('menu').locator('img')).toHaveCount(3);
+        await page
+          .getByRole('menuitem', { name: 'Search', exact: true })
+          .click();
+        await query.fill('renee');
+        await expect(search.getByText('Renée')).toBeVisible();
+        await query.fill('mobile');
+        await expect(search.getByText('José')).toBeVisible();
+        await query.fill('product');
+        await search.getByText('Maya').click();
+        await expect(trigger).toContainText('Maya');
+        await page.route(
+          'https://jsonplaceholder.typicode.com/users?*',
+          (request) =>
+            request.fulfill({
+              json: [{ name: 'Ervin Howell', email: 'ervin@example.org' }],
+            })
+        );
+        await page
+          .getByRole('button', { name: 'Directory', exact: true })
+          .click();
+        await page.locator('[name=debounceMs]').fill('125');
+        await expect(page.locator('.sample')).toContainText('debounceMs: 125');
+        await expect(page.locator('.sample')).toContainText('isOpen={open}');
+        await page.getByRole('button', { name: 'Open from state' }).click();
+        await page
+          .getByRole('menuitem', { name: 'Search', exact: true })
+          .click();
+        await query.fill('e');
+        await expect(
+          search.getByText('Enter at least 2 characters')
+        ).toBeVisible();
+        await query.fill('ervin');
+        await search.getByText('ervin@example.org').click();
+        await expect(search).toHaveCount(0);
+        await expect(trigger).toContainText('Ervin Howell');
+        await trigger.click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(trigger).toBeFocused();
       }
       console.log(
         route || 'home',

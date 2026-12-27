@@ -1,13 +1,22 @@
+import { Image } from 'react-native';
 import type { NativeMenuItem } from './MenuViewNativeComponent';
 
 export interface MenuItem
-  extends Omit<NativeMenuItem, 'parent' | 'checked' | 'mixed'> {
+  extends Omit<
+    NativeMenuItem,
+    'parent' | 'checked' | 'mixed' | 'iconUri' | 'iconCircular'
+  > {
+  /** A bundled image (require) or a remote image URI. */
+  icon?: number | { uri: string };
+  iconShape?: 'square' | 'circle';
   /** Explicit leaf behavior. Radio choices are exclusive within their menu level. */
   role?: 'action' | 'checkbox' | 'radio';
   /** Override the menu selection for this leaf. */
   state?: 'on' | 'off' | 'mixed';
   /** Non-empty children create a submenu by default, or an inline section with displayInline. */
   children?: readonly MenuItem[];
+  /** Additional terms for local search. Never shown as menu text. */
+  keywords?: readonly string[];
 }
 
 // The native trigger label follows the effective selection, including item overrides.
@@ -144,10 +153,22 @@ export function flattenMenuItems(
       }
       seen?.add(item.identifier);
 
-      const index = result.push({
-        ...rows[i]!,
-        parent,
-      });
+      const { icon, iconShape, ...fields } = rows[i]!;
+      const nativeItem = { ...fields, parent };
+      delete nativeItem.keywords;
+      const uri =
+        typeof icon === 'number'
+          ? Image.resolveAssetSource(icon)?.uri
+          : icon?.uri;
+      const index = result.push(
+        uri
+          ? {
+              ...nativeItem,
+              iconUri: uri,
+              iconCircular: iconShape === 'circle',
+            }
+          : nativeItem
+      );
       if (item.children?.length) append(item.children, index);
     }
   }

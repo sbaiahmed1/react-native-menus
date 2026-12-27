@@ -10,6 +10,24 @@ const files = {
 };
 
 describe('menu search', () => {
+  it('opts into subtitle and accent matching and keeps keyword results stable', () => {
+    const rows = searchRows([
+      {
+        ...notes,
+        title: 'Café',
+        subtitle: 'Résumés',
+        keywords: ['München', 'drafts'],
+      },
+    ]);
+    expect(filterRows(rows, 'cafe')).toEqual([]);
+    expect(filterRows(rows, 'Résumés')).toEqual([]);
+    expect(filterRows(rows, 'resumes', { includeSubtitles: true })).toEqual([]);
+    expect(filterRows(rows, 'drafts')[0]).toBe(rows[0]);
+    const options = { ignoreAccents: true, includeSubtitles: true };
+    for (const query of ['CAFE', ' résumes ', 'munchen', 'cafe\u0301']) {
+      expect(filterRows(rows, query, options)[0]).toBe(rows[0]);
+    }
+  });
   it('reserves no user identifiers or test IDs for the search command', () => {
     const action = searchAction(
       [

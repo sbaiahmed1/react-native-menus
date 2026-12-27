@@ -6,6 +6,8 @@
 
 **Web** renders this repository’s `MenuView` through React Native Web. Choose a preset and click the trigger or press Enter. The iOS and Android previews are simulations. The [example app](../example/README.md#running) runs on all three platforms.
 
+Try **People** and search for `renee`, `product` or `mobile` to match a name, team or keyword. Edit the image shape under **Menu items**. **Directory** uses JSONPlaceholder for online search. Change the minimum length and debounce delay, choose **Open from state**, select **Search** and type `ervin`. **Tap & hold** lets you edit the title and body of a message preview. Choose **Copy code** to use the current settings in your app.
+
 ## Editing
 
 Run `yarn` at the repository root to install React, React DOM, and React Native Web. Then run `npm ci --prefix website` and `npm run build --prefix website`. Open `website/index.html` in your browser or run `python3 -m http.server 8080 --bind 127.0.0.1 --directory website` and visit [the local playground](http://127.0.0.1:8080/playground/). The build reads the browser source export from the root package, the README, and the native recordings in `docs/menu-interactions/`.

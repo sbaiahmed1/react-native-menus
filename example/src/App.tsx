@@ -66,32 +66,42 @@ const choices = [
 ] as const;
 
 const actions: MenuItem[] = [
-  { identifier: 'reply', title: 'Reply', iosSymbol: 'arrowshape.turn.up.left' },
+  {
+    identifier: 'reply',
+    title: 'Reply',
+    role: 'action',
+    iosSymbol: 'arrowshape.turn.up.left',
+  },
   {
     identifier: 'forward',
+    role: 'action',
     title: 'Forward',
     iosSymbol: 'arrowshape.turn.up.right',
   },
   {
     identifier: 'copy',
+    role: 'action',
     title: 'Copy',
     iosSymbol: 'doc.on.doc',
     separatorBefore: true,
   },
   {
     identifier: 'paste',
+    role: 'action',
     title: 'Paste',
     disabled: true,
     iosSymbol: 'doc.on.clipboard',
   },
   {
     identifier: 'archive',
+    role: 'action',
     title: 'Archive',
     iosSymbol: 'archivebox',
     subtitle: 'Move out of the inbox',
   },
   {
     identifier: 'remove',
+    role: 'action',
     title: 'Remove',
     iosSymbol: 'trash',
     separatorBefore: true,
@@ -161,10 +171,23 @@ function Preferences() {
   );
 }
 
-async function loadPeople(signal: AbortSignal): Promise<MenuItem[]> {
-  const response = await fetch('https://jsonplaceholder.typicode.com/users', {
-    signal,
-  });
+const avatars = [
+  require('./avatars/indigo.png'),
+  require('./avatars/coral.png'),
+  require('./avatars/mint.png'),
+];
+
+async function loadPeople(
+  signal: AbortSignal,
+  query = ''
+): Promise<MenuItem[]> {
+  const suffix = query ? '?q=' + encodeURIComponent(query) : '';
+  const response = await fetch(
+    'https://jsonplaceholder.typicode.com/users' + suffix,
+    {
+      signal,
+    }
+  );
   if (!response.ok)
     throw new Error(`Could not load users (${response.status})`);
   const users: { id: number; name: string; email: string }[] =
@@ -173,11 +196,14 @@ async function loadPeople(signal: AbortSignal): Promise<MenuItem[]> {
     identifier: String(id),
     title: name,
     subtitle: email,
+    icon: avatars[(id - 1) % avatars.length],
+    iconShape: 'circle',
+    iconSize: 32,
     role: 'radio',
   }));
 }
 
-function AssigneePicker() {
+function AssigneePicker({ remote = false }: { remote?: boolean }) {
   const [person, setPerson] = useState<MenuSelectEvent>();
   const initials = person?.title
     .split(' ')
@@ -186,16 +212,25 @@ function AssigneePicker() {
     .join('');
   return (
     <MenuView
-      testID="assignee-picker"
-      accessibilityLabel={`Assign to, ${person?.title ?? 'Unassigned'}`}
-      title="Assign to"
-      loadMenuItems={loadPeople}
+      testID={remote ? 'directory-picker' : 'assignee-picker'}
+      accessibilityLabel={`${remote ? 'Directory' : 'Assign to'}, ${person?.title ?? 'Unassigned'}`}
+      title={remote ? 'Directory' : 'Assign to'}
+      loadMenuItems={remote ? undefined : loadPeople}
       asyncOptions={{
         loadingText: 'Loading people…',
         emptyText: 'No people available',
         errorText: 'Could not load people',
       }}
-      searchable={{ label: 'Search people' }}
+      searchable={
+        remote
+          ? {
+              label: 'Search directory',
+              minQueryLength: 2,
+              debounceMs: 300,
+              onSearch: (query, signal) => loadPeople(signal, query),
+            }
+          : { label: 'Search people' }
+      }
       selectedIdentifier={person?.identifier}
       onMenuSelect={({ nativeEvent }) => setPerson(nativeEvent)}
     >
@@ -204,8 +239,14 @@ function AssigneePicker() {
           <Text style={styles.initials}>{initials ?? '+'}</Text>
         </View>
         <View style={styles.assignee}>
-          <Text style={styles.person}>{person?.title ?? 'Assign to'}</Text>
-          <Text style={styles.source}>Loads people from JSONPlaceholder</Text>
+          <Text style={styles.person}>
+            {person?.title ?? (remote ? 'Directory' : 'Assign to')}
+          </Text>
+          <Text style={styles.source}>
+            {remote
+              ? 'Search JSONPlaceholder by name or email'
+              : 'Loads people from JSONPlaceholder'}
+          </Text>
         </View>
         <View style={styles.chevron} />
       </View>
@@ -214,6 +255,7 @@ function AssigneePicker() {
 }
 
 function InteractionExample() {
+  const [isOpen, setOpen] = useState(false);
   const [tooltip, setTooltip] = useState(false);
   const [longPress, setLongPress] = useState(true);
   const [opens, setOpens] = useState(0);
@@ -242,6 +284,8 @@ function InteractionExample() {
       )}
       <MenuView
         title="Message actions"
+        isOpen={isOpen}
+        onOpenChange={setOpen}
         accessibilityLabel={label}
         menuAccessibilityHint="Try an action to see its event below"
         activationMode={longPress ? 'longPress' : 'press'}
@@ -255,6 +299,20 @@ function InteractionExample() {
           <Text style={styles.buttonText}>{label}</Text>
         </View>
       </MenuView>
+      {getMenuCapabilities().supportsProgrammaticOpen && (
+        <Pressable
+          // Outside pointerdown closes the web menu before click. Keep that
+          // release from activating the newly displayed Show action.
+          key={isOpen ? 'hide' : 'show'}
+          accessibilityRole="button"
+          style={styles.command}
+          onPress={() => setOpen(!isOpen)}
+        >
+          <Text style={styles.link}>
+            {isOpen ? 'Hide actions' : 'Show actions'}
+          </Text>
+        </Pressable>
+      )}
       <Text testID="menu-status" style={styles.status}>
         Opened {opens} · Closed {closes} · Selected {selection}
       </Text>
@@ -327,7 +385,13 @@ const folders = [
   identifier: title.toLowerCase().replace(/ /g, '-'),
   title,
   disabled: title === 'Market Research',
-  subtitle: index % 10 === 0 ? 'Shared with the entire team' : undefined,
+  keywords: title === 'Meeting Notes' ? ['minutes'] : undefined,
+  subtitle:
+    title === 'Hiring'
+      ? 'Résumés and interviews'
+      : index % 10 === 0
+        ? 'Shared with the entire team'
+        : undefined,
 }));
 
 function FolderPicker() {
@@ -363,7 +427,12 @@ function FolderPicker() {
         testID="folder-picker"
         accessibilityLabel={`Move to folder, ${folder.title}`}
         menuItems={items}
-        searchable={{ label: 'Search folders', emptyText: 'No folders found' }}
+        searchable={{
+          label: 'Search folders',
+          emptyText: 'No folders found',
+          includeSubtitles: true,
+          ignoreAccents: true,
+        }}
         androidDisplayMode="tooltip"
         androidMenuMaxHeight={320}
         menuAlignment="start"
@@ -378,7 +447,7 @@ function FolderPicker() {
       <Text style={styles.status}>
         {large
           ? 'Tap Search folders and enter “folder 999” to find the last item.'
-          : 'Tap Search folders and enter “notes” to find Meeting Notes.'}
+          : 'Search for “minutes” to find Meeting Notes or “resumes” to find Hiring.'}
         {!large &&
           getMenuCapabilities().supportsKeyboardTypeahead &&
           ' Or type “mar” in the menu and press Enter to select Marketing.'}
@@ -418,6 +487,7 @@ export default function App() {
           Async menu items
         </Text>
         <AssigneePicker />
+        <AssigneePicker remote />
         <Text accessibilityRole="header" style={styles.heading}>
           Tap to read, hold for actions
         </Text>
