@@ -102,7 +102,8 @@ export function withMenuSearch(
 
       // UIKit needs a laid-out anchor. A style alone can size the host, and
       // a React child can render nothing until its data arrives.
-      const measureAnchor = Platform.OS === 'ios' && isOpen !== undefined;
+      // The parent may take control after the initial layout event.
+      const measureAnchor = Platform.OS === 'ios';
       const [hasSize, setHasSize] = useState(false);
       const visibility = useMenuVisibility(
         ref,

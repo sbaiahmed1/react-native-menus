@@ -205,7 +205,8 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 
     // Setup menu trigger after React has properly mounted the view
     if (index == 0) {
-        [self setupChildViewAsMenuTrigger:_childView];
+        [self disableUserInteractionRecursively:_childView];
+        [self setupMenuButton];
     }
 }
 
@@ -222,9 +223,14 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     [super unmountChildComponentView:childComponentView index:index];
 }
 
-- (void)setupChildViewAsMenuTrigger:(UIView *)childView
+- (void)setupMenuButton
 {
-    [self disableUserInteractionRecursively:childView];
+    if (_menuButton) {
+        // A style-sized anchor may already be visible when its content mounts.
+        [self bringSubviewToFront:_menuButton];
+        [self updateAccessibility];
+        return;
+    }
     _menuButton = [RNMenusButton buttonWithType:UIButtonTypeCustom];
     _menuButton.showsMenuAsPrimaryAction = !_longPress;
     [_menuButton addTarget:self action:@selector(primaryPress:) forControlEvents:UIControlEventPrimaryActionTriggered];
@@ -887,6 +893,9 @@ static void applyElementSize(UIMenu *menu, MenuViewIosElementSize size)
 - (void)layoutSubviews
 {
     [super layoutSubviews];
+    // A nonempty host is a valid anchor even if its React content renders no
+    // native views. Keep the same button when the first child appears later.
+    if (!_menuButton && !CGRectIsEmpty(self.bounds)) [self setupMenuButton];
     // UIKit controls may resolve direction from the app instead of the React subtree.
     _menuButton.semanticContentAttribute = self.semanticContentAttribute;
     // Re-resolve rather than only re-framing: the child-content fallback depends on text

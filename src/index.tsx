@@ -147,13 +147,7 @@ const PlatformMenuView = React.forwardRef<NativeRef, MenuViewProps>(
     if (Platform.OS === 'ios') {
       return (
         <NativeMenuView ref={nativeRef} {...nativeProps}>
-          {/* A style-sized anchor still needs a native child to install the UIButton. */}
-          {nativeProps.style &&
-          (children == null || typeof children === 'boolean') ? (
-            <View collapsable={false} />
-          ) : (
-            children
-          )}
+          {children}
         </NativeMenuView>
       );
     }
