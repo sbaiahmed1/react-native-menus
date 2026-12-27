@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.0.0](https://github.com/sbaiahmed1/react-native-menus/compare/v0.6.0...v1.0.0) (2026-12-27)
+
+
+### Features
+
+* add keyboard typeahead to Android and web menus ([c53cc12](https://github.com/sbaiahmed1/react-native-menus/commit/c53cc126cdd31f0f6b6de5519cdc44eeacd1790f))
+* add opt-in touch search to iOS, Android and web menus ([c142476](https://github.com/sbaiahmed1/react-native-menus/commit/c142476d9f8b9fc4973cfd0012e953f7e1817fe4))
+* add remote search, image icons, previews and controlled menus ([e08ef03](https://github.com/sbaiahmed1/react-native-menus/commit/e08ef03b894e5667ebf9a81afc0f84386856f65d))
+* load menu items on demand on iOS, Android and web ([304daee](https://github.com/sbaiahmed1/react-native-menus/commit/304daeeeb3df8d72932937db60dc22e684caf0b7))
+* mix actions, checkboxes and radio buttons in one menu ([996bab4](https://github.com/sbaiahmed1/react-native-menus/commit/996bab4634b2c53560283e2c7825827fa7b626e6))
+* support inline menu sections on iOS, Android and web ([3aa5194](https://github.com/sbaiahmed1/react-native-menus/commit/3aa51940ab8cd17aa9ac8301467d648ad2f97603))
+* support primary taps on long-press menu triggers ([94ea033](https://github.com/sbaiahmed1/react-native-menus/commit/94ea0331f64dfa07a473a73833f9fa90806e1106))
+
+
+### Bug Fixes
+
+* **android:** move accessibility focus to empty menu results ([f6c031d](https://github.com/sbaiahmed1/react-native-menus/commit/f6c031d7af3048b56715ea25f8bef17d90c6e317))
+* **android:** retain keyboard focus on Back when disabled rows refresh ([f0aa06c](https://github.com/sbaiahmed1/react-native-menus/commit/f0aa06c09b7957e0bce56cc3d6f332dbee31526c))
+* deliver pending close on unmount and stabilize touch test interactions ([f688456](https://github.com/sbaiahmed1/react-native-menus/commit/f6884561e2dee96d142bf086f6b7862dab0a16bb))
+* **example:** use the default width for Android dialogs ([73a8186](https://github.com/sbaiahmed1/react-native-menus/commit/73a818698cef6c8f95eb860a8d97597b143b7548))
+* expose inline section hints and restore preview separators ([3251f6d](https://github.com/sbaiahmed1/react-native-menus/commit/3251f6d494ee1a59c7a2c68b77c8dc35a1094f6d))
+* handle AltGr and multiword menu searches ([6b9fe6f](https://github.com/sbaiahmed1/react-native-menus/commit/6b9fe6f3b5899d5eff6c877a54240b8d0445bf63))
+* handle style-only iOS anchors and bound remote menu data ([f8b7af3](https://github.com/sbaiahmed1/react-native-menus/commit/f8b7af363a7d7dfca00fd494ea739960e923d369))
+* **ios:** reset menu state when Fabric recycles a trigger ([78f7387](https://github.com/sbaiahmed1/react-native-menus/commit/78f73875ad77706aa546813ea7613dba0c28e5cf))
+* **ios:** use the laid-out host as the menu anchor ([42027e7](https://github.com/sbaiahmed1/react-native-menus/commit/42027e7f4d79d38c44e0dfe1f6f3a926d3046294))
+* isolate async menu dismissals and preserve focus and selection labels ([53ffc20](https://github.com/sbaiahmed1/react-native-menus/commit/53ffc20de22f127a244b4e5bc0e623d96dd16624))
+* keep clear and cancel tappable in narrow search panels ([50edad4](https://github.com/sbaiahmed1/react-native-menus/commit/50edad41bb223d4789969725b02742cde27eb482))
+* preserve search callbacks and refs, support rotation and radio navigation ([0ac5d5b](https://github.com/sbaiahmed1/react-native-menus/commit/0ac5d5b0aa65dd639c8039e1127a21ba61d3528e))
+* preserve selection and improve menu accessibility ([83043e9](https://github.com/sbaiahmed1/react-native-menus/commit/83043e9c6c2d369e20bcf25127d065efa3714227))
+* preserve tap and hold during unrelated scrolling ([21c7414](https://github.com/sbaiahmed1/react-native-menus/commit/21c7414c20c3221087286cb629b0c2d85633f09b))
+* publish compatible menu types and speed up large searches ([efe63f5](https://github.com/sbaiahmed1/react-native-menus/commit/efe63f5d5beb372fb91c4c0f747f35fb707e48a4))
+* recover menu visibility and keep remote search available ([5804db8](https://github.com/sbaiahmed1/react-native-menus/commit/5804db895c1c59ec71882da69e087b606efcc13b))
+* **types:** preserve compatibility with existing MenuCapabilities objects ([58b2d10](https://github.com/sbaiahmed1/react-native-menus/commit/58b2d10eec33e37cdee32b90f58459e89787ea1d))
+* **web:** cancel holds across shadow boundaries ([142b3c4](https://github.com/sbaiahmed1/react-native-menus/commit/142b3c45b9a829e4e82d4e9f4b3e7efe7fbef805))
+
 ## [0.6.0](https://github.com/sbaiahmed1/react-native-menus/compare/v0.5.1...v0.6.0) (2026-12-24)
 
 
