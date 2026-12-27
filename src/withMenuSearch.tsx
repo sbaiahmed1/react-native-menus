@@ -27,6 +27,8 @@ export interface MenuSearchOptions extends LocalSearchOptions {
     query: string,
     signal: AbortSignal
   ) => Promise<readonly MenuItem[]>;
+  /** Change when switching accounts or directories to invalidate remote results. */
+  scopeKey?: string | number;
   debounceMs?: number;
   minQueryLength?: number;
   promptText?: string;
@@ -98,6 +100,10 @@ export function withMenuSearch(
         [dismiss]
       );
 
+      // UIKit needs a laid-out anchor. A style alone can size the host, and
+      // a React child can render nothing until its data arrives.
+      const measureAnchor = Platform.OS === 'ios' && isOpen !== undefined;
+      const [hasSize, setHasSize] = useState(false);
       const visibility = useMenuVisibility(
         ref,
         commands,
@@ -107,13 +113,20 @@ export function withMenuSearch(
           onMenuOpen: base.onMenuOpen,
           onMenuClose: base.onMenuClose,
         },
-        !base.disabled &&
-          !!(items ?? menuItems)?.length &&
-          (Platform.OS !== 'ios' ||
-            isOpen === undefined ||
-            React.Children.toArray(base.children).length > 0)
+        !base.disabled && !!(items ?? menuItems)?.length,
+        !measureAnchor || hasSize
       );
-      const props: MenuProps = { ...base, ...visibility };
+      const props: MenuProps = {
+        ...base,
+        ...visibility,
+        onLayout: measureAnchor
+          ? (event) => {
+              const { width, height } = event.nativeEvent.layout;
+              setHasSize(width > 0 && height > 0);
+              base.onLayout?.(event);
+            }
+          : base.onLayout,
+      };
       if (Platform.OS === 'web' && isOpen !== undefined) {
         props.requestVisibilityChange = (next) => {
           // Handing off to the search dialog only closes the underlying panel.

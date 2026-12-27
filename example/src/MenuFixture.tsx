@@ -50,6 +50,7 @@ function AsyncFixture() {
 
 function RemoteFixture() {
   const [events, setEvents] = useState<string[]>([]);
+  const [directory, setDirectory] = useState(0);
   const record = (event: string) => setEvents((prev) => [...prev, event]);
   const suggestions = async (signal: AbortSignal) => {
     const response = await fetch('/suggestions', { signal });
@@ -64,11 +65,15 @@ function RemoteFixture() {
         }
         searchable={{
           label: 'Find people',
+          scopeKey: directory,
           debounceMs: 0,
           async onSearch(query, signal) {
             // Deliberately let cancelled requests reach the hook.
             const response = await fetch(
-              '/matches?q=' + encodeURIComponent(query)
+              '/matches?q=' +
+                encodeURIComponent(query) +
+                '&directory=' +
+                directory
             );
             const items = await response.json();
             record(query + (signal.aborted ? '-aborted' : '-ready'));
@@ -80,6 +85,9 @@ function RemoteFixture() {
       >
         <Text>People</Text>
       </MenuView>
+      <button onClick={() => setDirectory((current) => current + 1)}>
+        Switch directory
+      </button>
       <div data-testid="remote-events">{events.join(' ')}</div>
     </>
   );

@@ -46,6 +46,7 @@ const missingId = async () => [{ title: 'Missing ID' }];
 export const directory = (
   <MenuView
     searchable={{
+      scopeKey: 'work',
       minQueryLength: 2,
       debounceMs: 300,
       onSearch: async (query, signal) =>

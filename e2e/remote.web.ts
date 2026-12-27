@@ -80,6 +80,37 @@ test('late replies cannot replace newer results even when the server ignores can
   await expect(page.getByText('Stale')).toHaveCount(0);
 });
 
+test('switching directories invalidates visible and pending results for the same query', async ({
+  page,
+}) => {
+  const calls: Route[] = [];
+  await page.route('**/matches?*', (route) => {
+    calls.push(route);
+  });
+  await page.goto('/?fixture#remote');
+  await page.getByRole('button', { name: 'People' }).click();
+  await page.getByRole('menuitem', { name: 'Find people' }).click();
+  await page.getByRole('textbox').fill('alex');
+  await expect.poll(() => calls.length).toBe(1);
+  await calls[0]!.fulfill({ json: [{ identifier: '1', title: 'Alex A' }] });
+  await expect(page.getByText('Alex A')).toBeVisible();
+  const changeDirectory = page.getByText('Switch directory');
+  await changeDirectory.dispatchEvent('click');
+  await expect(page.getByText('Alex A')).toHaveCount(0);
+  await expect.poll(() => calls.length).toBe(2);
+  await changeDirectory.dispatchEvent('click');
+  await expect.poll(() => calls.length).toBe(3);
+  expect(calls[2]!.request().url()).toContain('q=alex&directory=2');
+  await calls[2]!.fulfill({ json: [{ identifier: '1', title: 'Alex C' }] });
+  await expect(page.getByText('Alex C')).toBeVisible();
+  await calls[1]!.fulfill({ json: [{ identifier: '1', title: 'Alex B' }] });
+  await expect(page.getByTestId('remote-events')).toHaveText(
+    'alex-ready alex-ready alex-aborted'
+  );
+  await expect(page.getByText('Alex C')).toBeVisible();
+  await expect(page.getByText('Alex B')).toHaveCount(0);
+});
+
 for (const [state, status] of [
   ['loading', 'Loading…'],
   ['empty', 'No items'],

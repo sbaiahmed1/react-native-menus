@@ -23,6 +23,48 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
                     item.accessibilityHint, item.testID);
 }
 
+// Bound both the work per presentation and the data passed to ImageIO. Check
+// each chunk too, since a server can omit Content-Length or compress the body.
+static constexpr NSUInteger kMenuIconBytes = 1024 * 1024;
+static constexpr NSUInteger kMenuIconDownloads = 64;
+
+@interface RNMenusIconDownload : NSObject <NSURLSessionDataDelegate>
+@property (nonatomic, strong) NSMutableData *data;
+@property (nonatomic, copy) void (^completion)(NSData *);
+@end
+
+@implementation RNMenusIconDownload
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task
+    didReceiveResponse:(NSURLResponse *)response
+    completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler
+{
+    NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+    if (status < 200 || status >= 300 || response.expectedContentLength > (int64_t)kMenuIconBytes) {
+        completionHandler(NSURLSessionResponseCancel);
+        return;
+    }
+    _data = [NSMutableData data];
+    completionHandler(NSURLSessionResponseAllow);
+}
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)chunk
+{
+    if (!_data || chunk.length > kMenuIconBytes - _data.length) {
+        _data = nil;
+        [task cancel];
+        return;
+    }
+    [_data appendData:chunk];
+}
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error
+{
+    _completion(!error && _data.length ? _data : nil);
+}
+
+@end
+
 // Observe UIKit's presentation lifecycle, including dismissal without a selection.
 @interface RNMenusButton : UIButton
 @property (nonatomic, copy) NSString *previewTitle;
@@ -110,6 +152,7 @@ static auto menuFields(const MenuViewMenuItemsStruct &item)
     UIMenu *_pendingMenu;
     NSMutableDictionary<NSString *, UIImage *> *_icons;
     NSMutableDictionary<NSString *, NSProgress *> *_iconTasks;
+    NSUInteger _remainingIconDownloads;
     BOOL _refreshingIcons;
     UIColor *_textColor;
     UIColor *_checkedColor;
@@ -298,6 +341,7 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
     if (visible && !_menuVisible && props.hapticOnOpen) {
         [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
     }
+    if (visible && !_menuVisible) _remainingIconDownloads = kMenuIconDownloads;
     _menuVisible = visible;
     [self syncMenuIcons];
     if (!visible && _pendingMenu) {
@@ -451,9 +495,10 @@ static const CGFloat kMinimumTouchTargetSize = 44.0;
 
 // Downsample off the UI thread, including Metro assets served over HTTP.
 // The maximum menu icon size is 48 points on a 3x display.
-static UIImage *menuThumbnail(NSURL *url)
+static UIImage *menuThumbnail(NSURL *url, NSData *data)
 {
-    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, nil);
+    CGImageSourceRef source = url.fileURL ? CGImageSourceCreateWithURL((__bridge CFURLRef)url, nil)
+        : data ? CGImageSourceCreateWithData((__bridge CFDataRef)data, nil) : nullptr;
     if (!source) return nil;
     NSDictionary *options = @{
         (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
@@ -472,7 +517,7 @@ static UIImage *menuThumbnail(NSURL *url)
 {
     if (!_menuVisible && !_icons) return;
     const auto &props = *std::static_pointer_cast<MenuViewProps const>(_props);
-    NSMutableSet<NSString *> *uris = [NSMutableSet set];
+    NSMutableOrderedSet<NSString *> *uris = [NSMutableOrderedSet orderedSet];
     for (const auto &item : props.menuItems) {
         if (!item.iconUri.empty()) [uris addObject:@(item.iconUri.c_str())];
     }
@@ -495,11 +540,12 @@ static UIImage *menuThumbnail(NSURL *url)
         if (_icons[key] || _iconTasks[key]) continue;
         NSURL *url = [NSURL URLWithString:key];
         if (!url || ![@[@"https", @"http", @"file"] containsObject:url.scheme.lowercaseString]) continue;
+        if (!url.fileURL && !_remainingIconDownloads) continue;
         NSProgress *request = [NSProgress progressWithTotalUnitCount:1];
         _iconTasks[key] = request;
-        void (^decode)(NSURL *) = ^(NSURL *file) {
+        void (^decode)(NSData *) = ^(NSData *data) {
             if (request.cancelled) return;
-            UIImage *image = file ? menuThumbnail(file) : nil;
+            UIImage *image = menuThumbnail(url, data);
             dispatch_async(dispatch_get_main_queue(), ^{
                 MenuView *view = weakSelf;
                 if (!view || view->_iconTasks[key] != request) return;
@@ -516,15 +562,15 @@ static UIImage *menuThumbnail(NSURL *url)
             });
         };
         if (url.fileURL) {
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ decode(url); });
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ decode(nil); });
             continue;
         }
-        NSURLSessionDownloadTask *task = [NSURLSession.sharedSession downloadTaskWithURL:url
-            completionHandler:^(NSURL *file, NSURLResponse *response, NSError *error) {
-                NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
-                decode(!error && status >= 200 && status < 300 ? file : nil);
-            }];
-        __weak NSURLSessionDownloadTask *weakTask = task;
+        _remainingIconDownloads--;
+        RNMenusIconDownload *download = [RNMenusIconDownload new];
+        download.completion = decode;
+        NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithURL:url];
+        task.delegate = download;
+        __weak NSURLSessionDataTask *weakTask = task;
         request.cancellationHandler = ^{ [weakTask cancel]; };
         [task resume];
     }
